@@ -164,7 +164,7 @@ Stop and report without further changes when:
 - the issue retains two materially different readings after investigation
 - a user change overlaps the required edit and cannot be preserved
 - the reviewer returns `BLOCKED` for evidence outside authorized scope
-- review reaches 4 rounds without `APPROVE`, or open BLOCKER and HIGH findings remain above zero without decreasing between two rounds
+- review reaches 5 rounds without `APPROVE`, or open BLOCKER and HIGH findings remain above zero without decreasing between two rounds
 - a required check fails for an unrelated reason twice
 - escalated diagnosis finds no root cause
 - `gh` authentication or merge fails twice
