@@ -5,7 +5,7 @@ description: Use when asked to prove an invariant, model-check behaviour, or wor
 
 # Verify
 
-When reviewing, assess the existing contract and evidence and report gaps.
+When reviewing, assess the existing contract and evidence. Run probes in a temporary copy and report gaps.
 
 ## 1. State the contract
 

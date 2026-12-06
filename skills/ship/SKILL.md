@@ -52,7 +52,7 @@ When the project sets a PR size limit and the fix would exceed it, split the iss
 
 ## 4. Implement and commit
 
-Commit prerequisite refactors separately first.
+Search for and reuse existing rules, constants, parsers, and factories before writing them. Commit prerequisite refactors separately first.
 
 An issue requiring an irreversible change needs two PRs, each through the full loop. Merge the reversible work first, then the irreversible work.
 
