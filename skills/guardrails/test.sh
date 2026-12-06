@@ -124,6 +124,13 @@ git -c core.whitespace=-trailing-space status >/dev/null
 expect whitespace 1 'src/app/trail.py:1: trailing whitespace'
 git reset -q --hard HEAD~1
 
+git commit -q --allow-empty -m 'Update notes'
+expect commits 1 "commits: [0-9a-f]+: 'Update notes' is not a Conventional Commits subject"
+git reset -q --hard HEAD~1
+git checkout -qb side; git commit -q --allow-empty -m 'fix: side'; git checkout -q work; git merge -q --no-ff --no-edit side
+expect commits 0 ''
+git reset -q --hard HEAD~1; git branch -qD side
+
 lines 501 > src/app/big.py
 expect file_size 1 'src/app/big.py: new file has 501 lines'
 mkdir -p tests; mv src/app/big.py tests/test_big.py

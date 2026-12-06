@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 TREE = ("comments", "dashes", "links", "history", "naming")
-BRANCH = ("markdown", "whitespace", "file_size", "suppressions", "secret_scan")
+BRANCH = ("markdown", "whitespace", "file_size", "suppressions", "secret_scan", "commits")
 
 
 def main() -> int:
