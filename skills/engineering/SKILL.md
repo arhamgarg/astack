@@ -9,7 +9,7 @@ description: Use before changing, debugging, or testing code, tests, or a reposi
 
 Build complex things as simply as possible. In every problem, look for complexity to remove before adding any.
 
-A small change touches one file and fewer than 50 lines. It starts no reviewer or diagnosis subagent unless the project requires a review.
+A small change touches one file and fewer than 50 lines. A small Standard-risk change starts no reviewer or diagnosis subagent unless the project requires a review.
 
 1. **Start with the goal.** On a long or multi-step task, restate the goal, the problem behind it, and your assumptions in your thinking before the first tool call, and again after an interruption or a new instruction. Say so if a simpler approach exists. Before a non-trivial plan, make the strongest evidence-based case against it and push back if it holds. Weigh the cost to the user, the next developer, and the next agent.
 2. **Debug from a counterexample.** State the violated property and reproduce the bug with a failing behaviour check or a model trace tied to the code. Test falsifiable hypotheses, most likely first. After a restart, suspect stale persisted state first. A fix needs an unbroken causal chain from trigger to symptom, each link cited as `path:line`. When an approach fails twice, find the root cause before trying a third. If two diagnoses leave the cause unknown, give the [reviewer model](../review/SKILL.md) a read-only diagnosis job at high effort, with no forked context: the symptom, both attempts and their evidence, and the code paths, asking for a root-cause hypothesis and the check that confirms it. You keep the fix. If that fails too, stop and report.
