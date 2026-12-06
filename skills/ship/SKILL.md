@@ -40,7 +40,7 @@ An issue is eligible when it has no unresolved dependency or conflicting open PR
 
 ## 3. Branch and worktree
 
-Name the branch `<type>/<subject>`. The type is `fix`, `feat`, `docs`, `test`, `refactor`, or `chore`. The subject is specific lowercase kebab case without an issue number or filler. Create the worktree at the path the [`engineering`](../engineering/SKILL.md) skill sets, from `<remote>/<base>`, unless the environment created the task worktree.
+Name the branch `<type>/<subject>`. The type is `fix`, `feat`, `docs`, `test`, `refactor`, or `chore`. The subject is specific lowercase kebab case without an issue number or filler. Create the worktree at the path the [`engineering`](../engineering/SKILL.md) skill sets, from `<remote>/<base>`, unless the environment created the task worktree. Confirm that worktree with `git rev-parse --absolute-git-dir` differing from `--git-common-dir`. Run every edit, commit, and gate there.
 
 Use one branch and PR per issue, never stacked.
 
@@ -58,7 +58,7 @@ An issue requiring an irreversible change needs two PRs, each through the full l
 
 Keep a mechanical move free of behaviour changes.
 
-Commit each independently explainable change. Keep review fixes as separate commits until merge. Fix a deliberately failing test commit in the same session.
+Commit each independently explainable change. Keep review fixes as separate commits until merge. Use Conventional Commits (`<type>[scope][!]: <description>`) for commit subjects and PR titles. Fix a deliberately failing test commit in the same session. Report skipped hooks.
 
 ## 5. Verify
 

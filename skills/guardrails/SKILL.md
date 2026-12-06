@@ -5,7 +5,7 @@ description: Use when starting or adopting a code repository, or when asked to a
 
 # Guardrails
 
-Each rule a check enforces stops costing review time. `--help` on any script in [`checks`](checks) states its rule. After editing a check, run [`test.sh`](test.sh), which seeds each finding in a scratch repository.
+Each rule a check enforces stops costing review time. The [`checks`](checks) folder holds stdlib-only Python 3.11 scripts. Each prints one line per finding, starting with the check's name, and exits 1 when it finds any. `--help` on any of them states its rule. After editing a check, run [`test.sh`](test.sh), which seeds each finding in a scratch repository.
 
 1. **Copy the checks.** Copy `checks/*.py` into the repository's `scripts/checks/`. The copy belongs to the repository, so later edits happen there. `secret_scan.py` needs gitleaks 8.30.1 or later and reads `.gitleaks.toml` when the repository has one. The branch checks (`markdown`, `whitespace`, `file_size`, `suppressions`, `secret_scan`, `commits`) diff against `origin/HEAD`, so pass `--base <branch>` in a repository without it. Done when `python3 scripts/checks/run_all.py` runs every check.
 2. **Clear the existing findings.** The tree checks (`comments`, `dashes`, `links`, `history`, `naming`) read the whole tree, so an adopted repository starts with findings. When one check reports more than about 20, report the count and ask whether to fix them or drop that check. Fix the rest in commits apart from the checks. Done when `run_all.py` exits 0.
