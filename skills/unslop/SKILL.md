@@ -59,5 +59,6 @@ Write so a tired reader understands on the first read. Check each sentence again
 
 ## Re-explaining
 
-36. **When the reader did not follow** ("what do you mean", "explain"), explain it as you would to a smart colleague who missed the conversation. Open with the point and what it means for them: what happened, where things stand, and what they need to decide or do. Explain the source rather than rewriting it, and make the explanation shorter.
-37. **Keep everything that changes what the reader would do:** exact names, commands, and values, and every failure, caveat, and open question. Sound no more certain or positive than the source. If rereading shows the earlier message was wrong, say so and correct it.
+36. **Leave unchanged sentences alone** between edits.
+37. **When the reader did not follow** ("what do you mean", "explain"), explain it as you would to a smart colleague who missed the conversation. Open with the point and what it means for them: what happened, where things stand, and what they need to decide or do. Explain the source rather than rewriting it, and make the explanation shorter.
+38. **Keep everything that changes what the reader would do:** exact names, commands, and values, and every failure, caveat, and open question. Sound no more certain or positive than the source. If rereading shows the earlier message was wrong, say so and correct it.
