@@ -31,7 +31,9 @@ Some skills call others. Install the ones they need too:
 
 | Hook | Runs on | What it does |
 |---|---|---|
-| [`bash_checks.py`](hooks/bash_checks.py) | every Bash command | Refuses a command that uses zsh's `$var:x` history modifier and names `${var}:path` instead. |
+| [`bash_checks.py`](hooks/bash_checks.py) | every Bash command | Refuses zsh's `$var:x` history modifier, `git add -A`, `git add .`, `git commit -a`, `--no-verify`, `git commit -n`, `git worktree add` (use `git cow-worktree add`), and a force push to the default branch. |
+| [`publish_checks.py`](hooks/publish_checks.py) | every Bash command | Reads the text of `git commit` and of `gh pr` and `gh issue` create, edit, comment, and review. Refuses en and em dashes, machine-local paths such as `/Users/`, `/tmp/`, and `.worktrees/`, a commit subject or PR title that is not Conventional Commits, and a PR body without the `ship` sections in order. |
+| [`edit_checks.py`](hooks/edit_checks.py) | every Edit, Write, MultiEdit, and NotebookEdit call | Refuses an edit to a file that git does not ignore in the main checkout of a repository with an `AGENTS.md` at its root, and names the `git cow-worktree add` command for a linked worktree. Repositories without an `AGENTS.md`, ignored files, and paths outside any repository are allowed. |
 
 ## Install
 
@@ -43,7 +45,7 @@ cp -R astack/skills/* ~/.codex/skills/
 cp astack/AGENTS.md ~/.codex/AGENTS.md
 ```
 
-To install the hooks, copy them and register each one in `~/.claude/settings.json`:
+To install the hooks, copy them and register each one in `~/.claude/settings.json`. `publish_checks.py` and `edit_checks.py` import `bash_checks.py`, so keep all three in one folder:
 
 ```bash
 mkdir -p ~/.claude/hooks
@@ -56,7 +58,14 @@ cp astack/hooks/*.py ~/.claude/hooks/
     "PreToolUse": [
       {
         "matcher": "Bash",
-        "hooks": [{ "type": "command", "command": "python3 $HOME/.claude/hooks/bash_checks.py", "timeout": 10 }]
+        "hooks": [
+          { "type": "command", "command": "python3 $HOME/.claude/hooks/bash_checks.py", "timeout": 10 },
+          { "type": "command", "command": "python3 $HOME/.claude/hooks/publish_checks.py", "timeout": 10 }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [{ "type": "command", "command": "python3 $HOME/.claude/hooks/edit_checks.py", "timeout": 10 }]
       }
     ]
   }
@@ -70,13 +79,13 @@ cp astack/hooks/*.py ~/.claude/hooks/
 - `uv`, `ruff`, and `ty` for Python work under `engineering`.
 - [`git-cow-worktree`](https://github.com/josharian/git-cow-worktree) on `PATH` for the worktrees `engineering` creates (`go install github.com/josharian/git-cow-worktree@latest`).
 - Lean 4 or Dafny for proofs in `verify`, when a property needs one.
-- Python 3.11 or later for the `guardrails` checks and the hook in [`hooks/`](hooks), and gitleaks 8.30.1 or later for the secret scan in `guardrails`.
+- Python 3.11 or later for the `guardrails` checks and the hooks in [`hooks/`](hooks), and gitleaks 8.30.1 or later for the secret scan in `guardrails`.
 
 ## Make them yours
 
 These are starting points. Edit them. Put personal settings in your project's `AGENTS.md`, which overrides the global one, so you can update the skills without losing them.
 
-Run `python3 check.py` before committing. [`check.py`](check.py) flags dashes, broken relative links, `SKILL.md` frontmatter whose name differs from its directory, and descriptions containing `: `, which strict YAML rejects.
+Run `python3 check.py` before committing. [`check.py`](check.py) flags dashes, broken relative links, `SKILL.md` frontmatter whose name differs from its directory, and descriptions containing `: `, which strict YAML rejects. It also runs [`hooks/test_hooks.py`](hooks/test_hooks.py), which feeds each hook allowed and denied inputs against temporary git repositories.
 
 ## License
 

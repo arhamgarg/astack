@@ -4,8 +4,10 @@ import re
 import sys
 from pathlib import Path
 
+from hooks.test_hooks import problems as hook_problems
+
 ROOT = Path(__file__).resolve().parent
-DASHES = re.compile("[–—]")
+DASHES = re.compile("[\u2013\u2014]")
 LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
 FRONTMATTER = re.compile(
     r"\A---\nname: ([a-z0-9-]+)\ndescription: \S.*?\n(?:[a-z-]+: .*\n)*---\n", re.DOTALL
@@ -37,6 +39,6 @@ def problems() -> list[str]:
 
 
 if __name__ == "__main__":
-    found = problems()
+    found = problems() + hook_problems()
     print("\n".join(found))
     sys.exit(1 if found else 0)

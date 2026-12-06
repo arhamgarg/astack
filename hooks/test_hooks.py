@@ -1,0 +1,109 @@
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HOOKS = Path(__file__).resolve().parent
+FULL_BODY = "\n".join(
+    f"## {name}\nText."
+    for name in (
+        "Summary", "Acceptance criteria", "Key files", "Risks and limitations",
+        "Verification", "External checks", "Independent review",
+    )
+)
+HEREDOC_COMMIT = "git commit -m \"$(cat <<'EOF'\nfeat(hooks): refuse bad text\nEOF\n)\" -- hooks/x.py"
+
+
+def git(directory: Path, *args: str) -> None:
+    subprocess.run(
+        ["git", "-C", str(directory), "-c", "user.name=test", "-c", "user.email=test@example.invalid",
+         "-c", "core.hooksPath=/dev/null", *args],
+        check=True, capture_output=True,
+    )
+
+
+def repositories(root: Path) -> dict[str, Path]:
+    main = root / "project"
+    notes = root / "notes"
+    for repo in (main, notes):
+        repo.mkdir()
+        git(repo, "init", "--quiet", "-b", "main")
+        git(repo, "commit", "--quiet", "--allow-empty", "-m", "init")
+    (main / "AGENTS.md").write_text("# AGENTS.md\n")
+    (main / ".gitignore").write_text("scratch.txt\n")
+    git(main, "worktree", "add", "--quiet", "-b", "feature", str(root / "linked"))
+    (root / "loose").mkdir()
+    return {"main": main, "notes": notes, "linked": root / "linked", "loose": root / "loose"}
+
+
+def cases(paths: dict[str, Path]) -> list[tuple[str, str, dict, bool]]:
+    main, linked = paths["main"], paths["linked"]
+
+    def bash(command: str, cwd: Path = main) -> dict:
+        return {"cwd": str(cwd), "tool_input": {"command": command}}
+
+    def edit(path: Path) -> dict:
+        return {"cwd": str(main), "tool_input": {"file_path": str(path), "new_string": "x"}}
+
+    return [
+        ("bash_checks", "zsh modifier", bash("echo $file:h"), True),
+        ("bash_checks", "zsh braces", bash("echo ${file}:h"), False),
+        ("bash_checks", "plain worktree add", bash("git -C repo worktree add ../x"), True),
+        ("bash_checks", "cow worktree add", bash("git -C repo cow-worktree add -b fix/x ../x origin/main"), False),
+        ("bash_checks", "no-verify", bash("git commit --no-verify -m 'fix: x' -- a.py"), True),
+        ("bash_checks", "commit -n", bash("git commit -nm 'fix: x'"), True),
+        ("bash_checks", "commit by path", bash("git commit -m 'docs: never run git add -A' -- a.py"), False),
+        ("bash_checks", "add -A", bash("git status && git add -A"), True),
+        ("bash_checks", "add dot", bash("cd sub && git add ."), True),
+        ("bash_checks", "commit -am", bash("git commit -am 'fix: x'"), True),
+        ("bash_checks", "add by path", bash("git add -- hooks/x.py"), False),
+        ("bash_checks", "force push main", bash("git push --force origin main"), True),
+        ("bash_checks", "plus refspec main", bash("git push origin +HEAD:refs/heads/main"), True),
+        ("bash_checks", "force push current main", bash(f"git -C {main} push -f"), True),
+        ("bash_checks", "force push current feature", bash("git push -f", linked), False),
+        ("bash_checks", "lease on task branch", bash("git push --force-with-lease origin fix/thing"), False),
+        ("bash_checks", "push main", bash("git push origin main"), False),
+        ("publish_checks", "dash in commit", bash("git commit -m 'fix: a \u2014 b'"), True),
+        ("publish_checks", "heredoc commit", bash(HEREDOC_COMMIT), False),
+        ("publish_checks", "non-Conventional subject", bash("git commit -m 'Fix the bug'"), True),
+        ("publish_checks", "cd into home path", bash("cd /Users/me/repo && git commit -m 'fix: x' -- a"), False),
+        ("publish_checks", "home path in comment", bash("gh issue comment 3 --body 'see /Users/me/log.txt'"), True),
+        ("publish_checks", "worktree path in issue", bash("gh issue create -t 'x' -b 'in ../.worktrees/a/b'"), True),
+        ("publish_checks", "command in comment", bash("gh issue comment 3 --body 'python3 check.py exits 0'"), False),
+        ("publish_checks", "PR without sections", bash("gh pr create --title 'fix: x' --body '## Summary'"), True),
+        ("publish_checks", "PR without body", bash("gh pr create --title 'fix: x' --fill"), True),
+        ("publish_checks", "PR title", bash(f"gh pr create -t 'Fix x' -F - <<'EOF'\n{FULL_BODY}\nEOF"), True),
+        ("publish_checks", "PR with sections", bash(f"gh pr create -t 'fix: x' -F - <<'EOF'\n{FULL_BODY}\nEOF"), False),
+        ("edit_checks", "main checkout", edit(main / "hooks" / "x.py"), True),
+        ("edit_checks", "linked worktree", edit(linked / "hooks" / "x.py"), False),
+        ("edit_checks", "ignored file", edit(main / "scratch.txt"), False),
+        ("edit_checks", "repo without AGENTS.md", edit(paths["notes"] / "note.md"), False),
+        ("edit_checks", "outside any repo", edit(paths["loose"] / "plan.md"), False),
+    ]
+
+
+def denied(hook: str, payload: dict) -> bool:
+    result = subprocess.run(
+        [sys.executable, str(HOOKS / f"{hook}.py")],
+        input=json.dumps(payload), capture_output=True, text=True, check=True,
+    )
+    return bool(result.stdout) and json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+def problems() -> list[str]:
+    with tempfile.TemporaryDirectory() as directory:
+        paths = repositories(Path(directory).resolve())
+        return [
+            f"hooks/{hook}.py: {name} should {'deny' if expected else 'allow'}"
+            for hook, name, payload, expected in cases(paths)
+            if denied(hook, payload) != expected
+        ]
+
+
+if __name__ == "__main__":
+    found = problems()
+    print("\n".join(found))
+    sys.exit(1 if found else 0)
