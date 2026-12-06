@@ -32,7 +32,7 @@ Some skills call others. Install the ones they need too:
 | Hook | Runs on | What it does |
 |---|---|---|
 | [`bash_checks.py`](hooks/bash_checks.py) | every Bash command | Refuses zsh's `$var:x` history modifier, `git add -A`, `git add .`, `git commit -a`, `--no-verify`, `git commit -n`, `git worktree add` (use `git cow-worktree add`), and a force push to the default branch. |
-| [`publish_checks.py`](hooks/publish_checks.py) | every Bash command | Reads the text of `git commit` and of `gh pr` and `gh issue` create, edit, comment, and review. Refuses en and em dashes, machine-local paths such as `/Users/`, `/tmp/`, and `.worktrees/`, a commit subject or PR title that is not Conventional Commits, and a PR body without the `ship` sections in order. |
+| [`publish_checks.py`](hooks/publish_checks.py) | every Bash command, and the T3 PR and issue tools | Reads the text of `git commit`, of `gh pr` and `gh issue` create, edit, comment, and review, and of the T3 tools' `title`, `body`, and `comment` fields. Refuses en and em dashes and machine-local paths such as `/Users/`, `/tmp/`, and `.worktrees/` everywhere. In a repository with an `AGENTS.md` at its root, it also refuses a commit subject or PR title that is not Conventional Commits, and a PR body without the `ship` sections in order. |
 | [`edit_checks.py`](hooks/edit_checks.py) | every Edit, Write, MultiEdit, and NotebookEdit call | Refuses an edit to a file that git does not ignore in the main checkout of a repository with an `AGENTS.md` at its root, and names the `git cow-worktree add` command for a linked worktree. Repositories without an `AGENTS.md`, ignored files, and paths outside any repository are allowed. |
 
 ## Install
@@ -62,6 +62,10 @@ cp astack/hooks/*.py ~/.claude/hooks/
           { "type": "command", "command": "python3 $HOME/.claude/hooks/bash_checks.py", "timeout": 10 },
           { "type": "command", "command": "python3 $HOME/.claude/hooks/publish_checks.py", "timeout": 10 }
         ]
+      },
+      {
+        "matcher": "mcp__t3-code__(pull_request_create|pull_request_update|pull_request_respond|create_issue|comment_on_issue)",
+        "hooks": [{ "type": "command", "command": "python3 $HOME/.claude/hooks/publish_checks.py", "timeout": 10 }]
       },
       {
         "matcher": "Edit|Write|MultiEdit|NotebookEdit",

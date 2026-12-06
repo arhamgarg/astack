@@ -10,6 +10,7 @@ from bash_checks import (
     commands,
     deny,
     git,
+    git_output,
     options,
 )
 
@@ -25,6 +26,13 @@ GH_TEXT = {
     ("issue", "create"), ("issue", "edit"), ("issue", "comment"),
 }
 GH_LONG_VALUES = {"--title", "--body", "--body-file"}
+T3_PR_CREATE = "mcp__t3-code__pull_request_create"
+T3_PR_UPDATE = "mcp__t3-code__pull_request_update"
+T3_TEXT = {
+    T3_PR_CREATE, T3_PR_UPDATE, "mcp__t3-code__pull_request_respond",
+    "mcp__t3-code__create_issue", "mcp__t3-code__comment_on_issue",
+}
+T3_FIELDS = ("title", "body", "comment")
 
 
 def read(value, stdin, cwd):
@@ -44,6 +52,11 @@ def text_problems(text):
             f"Published text names the machine-local path `{local[0]}`. Cite evidence by its command and result."
         )
     return reasons
+
+
+def uses_rules(cwd):
+    top = git_output(cwd, "rev-parse", "--show-toplevel")
+    return bool(top) and (Path(top) / "AGENTS.md").is_file()
 
 
 def subject_problems(kind, subject):
@@ -71,7 +84,10 @@ def commit_problems(args, stdin, cwd):
     if not parts or None in parts:
         return []
     message = "\n\n".join(parts)
-    return text_problems(message) + subject_problems("Commit subject", message.strip().split("\n", 1)[0])
+    reasons = text_problems(message)
+    if uses_rules(cwd):
+        reasons += subject_problems("Commit subject", message.strip().split("\n", 1)[0])
+    return reasons
 
 
 def gh_problems(words, stdin, cwd):
@@ -88,19 +104,38 @@ def gh_problems(words, stdin, cwd):
         elif name in ("-F", "--body-file"):
             body, body_given = read(value, stdin, cwd), True
     reasons = text_problems("\n".join(part for part in (title, body) if part))
-    if words[1] == "pr" and title is not None:
+    if words[1] != "pr" or not uses_rules(cwd):
+        return reasons
+    if title is not None:
         reasons += subject_problems("PR title", title)
-    action = tuple(words[1:3])
-    if action == ("pr", "create") and not body_given:
+    action = words[2]
+    if action == "create" and not body_given:
         reasons += section_problems("")
-    elif action in (("pr", "create"), ("pr", "edit")) and body is not None:
+    elif action in ("create", "edit") and body is not None:
         reasons += section_problems(body)
     return reasons
 
 
+def t3_problems(tool, tool_input, cwd):
+    fields = {name: tool_input[name] for name in T3_FIELDS if isinstance(tool_input.get(name), str)}
+    reasons = text_problems("\n".join(fields.values()))
+    if tool not in (T3_PR_CREATE, T3_PR_UPDATE) or not uses_rules(cwd):
+        return reasons
+    if "title" in fields:
+        reasons += subject_problems("PR title", fields["title"])
+    if tool == T3_PR_CREATE or "body" in fields:
+        reasons += section_problems(fields.get("body", ""))
+    return reasons
+
+
 def main():
+    payload = json.load(sys.stdin)
+    tool = payload.get("tool_name")
+    if tool in T3_TEXT:
+        deny(t3_problems(tool, payload.get("tool_input") or {}, Path(payload.get("cwd") or ".")))
+        return
     reasons = []
-    for words, stdin, cwd in commands(json.load(sys.stdin)):
+    for words, stdin, cwd in commands(payload):
         parsed = git(words, cwd)
         if parsed and parsed[0] == "commit":
             reasons += commit_problems(parsed[1], stdin, parsed[2])

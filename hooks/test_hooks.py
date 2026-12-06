@@ -40,10 +40,13 @@ def repositories(root: Path) -> dict[str, Path]:
 
 
 def cases(paths: dict[str, Path]) -> list[tuple[str, str, dict, bool]]:
-    main, linked = paths["main"], paths["linked"]
+    main, linked, notes = paths["main"], paths["linked"], paths["notes"]
 
     def bash(command: str, cwd: Path = main) -> dict:
         return {"cwd": str(cwd), "tool_input": {"command": command}}
+
+    def t3(tool: str, cwd: Path = main, **fields: str) -> dict:
+        return {"cwd": str(cwd), "tool_name": f"mcp__t3-code__{tool}", "tool_input": fields}
 
     def edit(path: Path) -> dict:
         return {"cwd": str(main), "tool_input": {"file_path": str(path), "new_string": "x"}}
@@ -77,6 +80,25 @@ def cases(paths: dict[str, Path]) -> list[tuple[str, str, dict, bool]]:
         ("publish_checks", "PR without body", bash("gh pr create --title 'fix: x' --fill"), True),
         ("publish_checks", "PR title", bash(f"gh pr create -t 'Fix x' -F - <<'EOF'\n{FULL_BODY}\nEOF"), True),
         ("publish_checks", "PR with sections", bash(f"gh pr create -t 'fix: x' -F - <<'EOF'\n{FULL_BODY}\nEOF"), False),
+        ("publish_checks", "plain subject with AGENTS.md", bash("git commit -m 'Update WhatsApp bookmarks'"), True),
+        ("publish_checks", "plain subject without AGENTS.md", bash("git commit -m 'Update WhatsApp bookmarks'", notes), False),
+        ("publish_checks", "plain subject via -C", bash(f"git -C {main} commit -m 'Update WhatsApp bookmarks'", notes), True),
+        ("publish_checks", "dash without AGENTS.md", bash("git commit -m 'Update a \u2014 b'", notes), True),
+        ("publish_checks", "PR without sections or AGENTS.md", bash("gh pr create --title 'Add x' --body 'Adds x.'", notes), False),
+        ("publish_checks", "PR body edit without sections", bash("gh pr edit 3 --body 'Adds x.'"), True),
+        ("publish_checks", "T3 PR title", t3("pull_request_create", title="Add x", body=FULL_BODY), True),
+        ("publish_checks", "T3 PR without sections", t3("pull_request_create", title="fix: x", body="Adds x."), True),
+        ("publish_checks", "T3 PR with sections", t3("pull_request_create", title="fix: x", body=FULL_BODY), False),
+        ("publish_checks", "T3 PR without AGENTS.md", t3("pull_request_create", notes, title="Add x", body="Adds x."), False),
+        ("publish_checks", "T3 PR home path without AGENTS.md", t3("pull_request_create", notes, title="Add x", body="See /Users/me/x."), True),
+        ("publish_checks", "T3 PR body update", t3("pull_request_update", body="Adds x."), True),
+        ("publish_checks", "T3 PR title update", t3("pull_request_update", title="fix: x"), False),
+        ("publish_checks", "T3 PR plain title update", t3("pull_request_update", title="Fix x"), True),
+        ("publish_checks", "T3 PR reply dash", t3("pull_request_respond", body="Done \u2014 thanks."), True),
+        ("publish_checks", "T3 PR reply", t3("pull_request_respond", body="Done in the next commit."), False),
+        ("publish_checks", "T3 issue", t3("create_issue", title="Login fails", body="Steps below."), False),
+        ("publish_checks", "T3 issue worktree path", t3("create_issue", title="x", body="in ../.worktrees/a/b"), True),
+        ("publish_checks", "T3 issue comment field", t3("comment_on_issue", comment="see /tmp/log"), True),
         ("edit_checks", "main checkout", edit(main / "hooks" / "x.py"), True),
         ("edit_checks", "linked worktree", edit(linked / "hooks" / "x.py"), False),
         ("edit_checks", "ignored file", edit(main / "scratch.txt"), False),
