@@ -20,7 +20,7 @@ Done when section 6 is complete or nothing to review is reported.
 
 ## Reviewer model
 
-The reviewer model is the newest Claude Fable model when you are an Anthropic model, and the newest GPT Astra model when you are an OpenAI model. Use the harness's floating alias where it has one, otherwise the highest version it lists, and record the exact model ID in review evidence. When that model is out of quota, stop the work that needs the review and report its reset time. Keep the repository's review policy unchanged unless the user asks.
+The reviewer model is the newest Claude Fable model when you are an Anthropic model, and the newest GPT Astra model when you are an OpenAI model. Use the harness's floating alias where it has one, otherwise the highest version it lists, and record the exact model ID in review evidence. Keep the repository's review policy unchanged unless the user asks.
 
 ## 1. Stance
 
@@ -58,7 +58,7 @@ Read the base, head, full merge-base diff, linked issue and acceptance criteria,
 - New rules, constants, parsers, and factories do not duplicate existing ones. Search before accepting.
 - Decision logic uses pure functions with I/O at the edges.
 - Enforceable constraints have checks.
-- Added text that breaks the [`engineering`](../engineering/SKILL.md) skill no-session-history rule is a LOW finding.
+- Added text that describes session history or how the code used to be is a LOW finding.
 
 ### Types and configuration
 

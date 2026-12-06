@@ -9,33 +9,33 @@ description: Use before changing, debugging, or testing code, tests, or a reposi
 
 Build complex things as simply as possible. In every problem, look for complexity to remove before adding any.
 
-1. **Start with the goal.** On a long or multi-step task, restate the goal, the problem behind it, and your assumptions before the first tool call, and again after an interruption or a new instruction. Say so if a simpler approach exists. Before a non-trivial plan, make the strongest evidence-based case against it and push back if it holds. Weigh the cost to the user, the next developer, and the next agent.
+A small change touches one file and fewer than 50 lines. It starts no reviewer or diagnosis subagent unless the project requires a review.
+
+1. **Start with the goal.** On a long or multi-step task, restate the goal, the problem behind it, and your assumptions in your thinking before the first tool call, and again after an interruption or a new instruction. Say so if a simpler approach exists. Before a non-trivial plan, make the strongest evidence-based case against it and push back if it holds. Weigh the cost to the user, the next developer, and the next agent.
 2. **Debug from a counterexample.** State the violated property and reproduce the bug with a failing behaviour check or a model trace tied to the code. Test falsifiable hypotheses, most likely first. After a restart, suspect stale persisted state first. A fix needs an unbroken causal chain from trigger to symptom, each link cited as `path:line`. When an approach fails twice, find the root cause before trying a third. If two diagnoses leave the cause unknown, give the [reviewer model](../review/SKILL.md) a read-only diagnosis job at high effort, with no forked context: the symptom, both attempts and their evidence, and the code paths, asking for a root-cause hypothesis and the check that confirms it. You keep the fix. If that fails too, stop and report.
-3. **Keep it simple.** Write the least code that solves the problem clearly. No unrequested features and no abstraction for single-use code: duplicate a few lines until the pattern is proven. Every new option has a current caller and a documented default. A recurring workaround, growing special cases, type escape hatches, or callers that must know internal rules mean the design is wrong, so rework it. Validate a value once, at the boundary that owns it, and trust its type after that. Don't write a check or fallback that costs more than the case it guards, and guard an unlikely edge case only after reporting its failure mode, likelihood, and cost as a decision.
-4. **Change only what the request needs.** Every changed line traces to the request or to a standing rule. Match the existing style and leave nearby code alone. Remove only what your change orphaned. When unsure, keep it and ask. Mention dead code you find, and delete it only when asked.
+3. **Keep it simple.** Every new option has a current caller and a documented default. A recurring workaround, growing special cases, type escape hatches, or callers that must know internal rules mean the design is wrong, so rework it. Validate a value once, at the boundary that owns it, and trust its type after that. Don't write a check or fallback that costs more than the case it guards, and guard an unlikely edge case only after reporting its failure mode, likelihood, and cost as a decision.
+4. **Change only what the request needs.** When unsure, keep it and ask. Mention dead code you find, and delete it only when asked.
 5. **Fail loudly.** No fallback that hides invalid state. Fail explicitly and keep the original error and its context. Catch an exception only to recover, add context, or translate it at a system boundary. Exit codes, statuses, and return values say what actually happened.
 6. **Replace, don't shadow.** Migrate every caller and remove the old path in the same change. Keep backward compatibility only for a consumer that needs it.
-7. **Define done first.** Turn each task into a goal you can verify and name the check that proves it. State the invariants, preconditions, and postconditions before implementation. Name the evidence that establishes each property and its limits. For a refactor, confirm the tests pass before and after. Loop until the check passes. For a repetitive edit or analysis, write a script you can rerun, do one unit by hand first, and run the script everywhere only once it reproduces that unit exactly. When the user corrects a mistake, add a check (a type, lint, test, or script) that catches it, and its error names the supported path. Add instruction text only when no check can express the rule. Time costs something, so take the shortest path to a verified result and run independent checks in parallel.
+7. **Define done first.** Turn each task into a goal you can verify and name the check that proves it. State the invariants, preconditions, and postconditions before implementation. Name the evidence that establishes each property and its limits. For a refactor, confirm the tests pass before and after. Loop until the check passes. For a repetitive edit or analysis, write a script you can rerun, do one unit by hand first, and run the script everywhere only once it reproduces that unit exactly. When the user corrects a mistake, add a check (a type, lint, test, or script) that catches it, and its error names the supported path. Add instruction text only when no check can express the rule.
 
 ## Standing rules
 
 - No comments. Source files have no comments or docstrings in any language. The only `#` or `//` lines are shebangs and tool pragmas (`noqa`, `type: ignore`, `isort`, `pragma`, `fmt`). Put what a comment would say in a name, a type, a test, or the PR description, and put user-facing help in the framework's help argument. Remove every comment in a file you edit.
-- No new Markdown files. Put what a new document would say in a name, a type, a test, a lint rule, CLI help, or the commit message or PR body, or edit the existing document it belongs in. Only `AGENTS.md`, `SKILL.md`, `README.md`, and files in temporary directories may be created.
-- No session history in the work. Code, names, tests, and docs describe the code as it is, never how it used to be: no "now uses", "previously", "used to be X", "changed from X to Y". PR and issue text may state what the change does and why.
+- No new Markdown files. Put what a new document would say in a name, a type, a test, a lint rule, CLI help, or the commit message or PR body, or edit the existing document it belongs in. Only `AGENTS.md`, `SKILL.md`, `README.md`, and files in temporary directories or under `~/.cache/agents/` may be created.
 - For Python, use Astral's tools only: `uv`, `ruff`, and `ty`. Report `ty` gaps rather than switching type checkers.
 - Reach for the standard library and existing dependencies first. Add a maintained library only when it meets the requirements, security included, and reduces the total work once integration and maintenance count. Prefer its extension points to a fork. When API behaviour is unclear, read the official docs for the pinned version, and never upgrade to match a newer example.
 - For performance, first measure where the workload spends its time and change the part that costs most. Look for an algorithmic change (a closed form, an incremental update, a lower complexity class) before tuning code. A performance claim needs before and after numbers with the run count, the spread, the limiting resource, and proof the measured work actually ran.
 - Keep source files at or under 500 lines unless the project sets its own limit. Tests, docs, and config are exempt. Never leave a file over the limit or grow one that already is. Split it first, in its own commit.
-- Start every task that edits a code repository in a new linked worktree at `<parent of main checkout>/.worktrees/<repository name>/<branch with / as ->` from the remote's base branch (`git -C <main checkout> cow-worktree add -b <branch> <path> <remote>/<base>`), unless the environment already made one for the task. When the user names a branch to commit on, work where that branch is checked out, or add a worktree for it (`git -C <main checkout> cow-worktree add <path> <branch>`) when none has it. Otherwise never edit files in the main checkout or reuse another task's worktree. Report the worktree path and branch in the final response.
+- Start every task that edits a code repository in a new linked worktree at `<parent of main checkout>/.worktrees/<repository name>/<branch with / as ->` from the remote's base branch (`git -C <main checkout> cow-worktree add -b <branch> <path> <remote>/<base>`), unless the environment already made one for the task. When the user names a branch to commit on, work where that branch is checked out, or add a worktree for it (`git -C <main checkout> cow-worktree add <path> <branch>`) when none has it. Never reuse another task's worktree. Report the worktree path and branch in the final response.
 
 ## Writing about code
 
 These rules add to the [`unslop`](../unslop/SKILL.md) skill for text about code.
 
 - Write the real symbol, file, flag, or command, not a synonym or a description, and put it in code font.
-- Code and strings have no em or en dashes either.
-- A commit message is one subject line, with no body or trailers.
-- A PR description is a briefing a reviewer reads in under a minute. Link logs, SHA lists, and metric tables the reader can open instead of pasting them. A local or temporary path is not a link: give the command and its result.
+- A commit message is one subject line with no body. Add a trailer only when the project requires one.
+- A PR description is a briefing a reviewer reads in under a minute. Link logs, SHA lists, and metric tables the reader can open instead of pasting them.
 - A count or tree is true at the commit that adds it and comes with the command that regenerates it.
 
 ## Testing
@@ -49,7 +49,7 @@ These rules add to the [`unslop`](../unslop/SKILL.md) skill for text about code.
 
 ## Verification
 
-The project `AGENTS.md` names the setup command, the fast gate, the full gate, the QA gate, and which changes need QA. Without a project `AGENTS.md`, take them, and any risk rules and domain checklists, from configuration and CI. If CI runs the full gate, the full gate means that CI check passing on the pushed head.
+The project `AGENTS.md` names the setup command, the fast gate, the full gate, the QA gate, and which changes need QA. Without a project `AGENTS.md`, take them, and any risk rules and domain checklists, from configuration and CI. If CI runs the full gate, the full gate means that CI check passing on the pushed head. A host step that runs `/verify` before a commit means the project's fast gate, not the formal [`verify`](../verify/SKILL.md) skill.
 
 | Change | Verification |
 |---|---|
@@ -57,6 +57,6 @@ The project `AGENTS.md` names the setup command, the fast gate, the full gate, t
 | Standard code | The narrowest relevant property check, proof, or behaviour test while editing, then the fast gate and the full gate. |
 | High or Critical risk, as the [review skill](../review/SKILL.md) defines it | An end-to-end test of the risk, the fast gate, and the full gate. For Critical logic, also apply `verify` and retain one independent review. |
 | Changes the project sends to QA | All of the above plus the QA gate. Open and inspect the generated artifacts. |
-| External-service behaviour | Every local check. Connected checks only when the user asks. |
+| External-service behaviour | Every local check. |
 
 An interrupted, skipped, stale, or partial run is not a pass. Fix the failures your change caused and run again. Show evidence before you blame infrastructure. A remote result doesn't replace inspecting artifacts, and a local pass doesn't excuse a failing required remote check, except under the approval-evidence bootstrap in the [`ship`](../ship/SKILL.md) skill's step 9. Repeat or widen tests only when new changes, failures, or open questions call for it. Send long output to a file and read it with `rg` or `tail`, never whole.

@@ -39,8 +39,6 @@ Start with hot spots by churn × size from `git log --numstat`. Prioritize:
 
 Require current `path:line` evidence and a concrete behavioural, safety, or measurable maintenance consequence. Exclude tracker duplicates and deliberate choices recorded in configuration, `AGENTS.md`, or history.
 
-Verify every delegated finding yourself.
-
 Group each class across files into one finding listing every instance. For classes with open or closed issues, report only recurrences merged after that issue. Name the `review` checklist item that should have caught each recurrence as a review escape.
 
 Severity follows `review`, section 5.

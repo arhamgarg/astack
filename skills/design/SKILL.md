@@ -14,13 +14,11 @@ Settle the look in this order, from strongest to weakest:
 3. The project's design system: its tokens, components, and screenshot and contrast tests.
 4. [`DESIGN.md`](DESIGN.md).
 
-The hard rules in `DESIGN.md` hold at levels 2 to 4. Its preferences apply only where nothing above sets the matter.
-
 ## 2. Write the brief
 
 - Subject: what the page is for, who reads it, and its main job. Where the request leaves something open, choose a concrete answer consistent with [`DESIGN.md`](DESIGN.md) and note it as an assumption.
 - Content: the real copy, data, and links the user supplied. The builder writes everything else.
-- Constraints: the stack, required sections, and visual direction the user set, plus whatever step 1 found. Reuse existing tokens and components before adding new ones, and name each token you add. A standalone page defaults to one self-contained `index.html` with inline CSS and JS. Load fonts only from sources the host and the project's CSP allow.
+- Constraints: the stack, required sections, and visual direction the user set, plus whatever step 1 found. Reuse existing tokens and components before adding new ones, and name each token you add. A standalone page defaults to one self-contained `index.html` with inline CSS and JS.
 - Kind: a **new identity** is a landing page, site, explainer, or other page whose look is new. An **app UI** is a dashboard, console, tool, table, or chart, inside a design system or not. `DESIGN.md` names the sections each kind uses.
 - Phones: adapt the layout and main task for phones by default. Text stays readable, touch targets are at least 44px, controls stay usable in a short viewport with the keyboard open, main actions stay reachable within safe areas, and narrow screens cause no horizontal scrolling.
 - Output: the path the user asked for, or the project's routes and components. A standalone page with no requested location goes in a new folder named after the page, with its assets beside it.

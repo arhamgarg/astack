@@ -40,7 +40,7 @@ An issue is eligible when it has no unresolved dependency or conflicting open PR
 
 ## 3. Branch and worktree
 
-Name the branch `<type>/<subject>`. The type is `fix`, `feat`, `docs`, `test`, `refactor`, or `chore`. The subject is specific lowercase kebab case without an issue number or filler. Create the worktree at the path the [`engineering`](../engineering/SKILL.md) skill sets, from `<remote>/<base>`, unless the environment created the task worktree. Confirm that worktree with `git rev-parse --absolute-git-dir` differing from `--git-common-dir`. Run every edit, commit, and gate there.
+Name the branch `<type>/<subject>`. The type is `fix`, `feat`, `docs`, `test`, `refactor`, or `chore`. The subject is specific lowercase kebab case without an issue number or filler. Create the worktree at the path the [`engineering`](../engineering/SKILL.md) skill sets, from `<remote>/<base>`, unless the environment created the task worktree.
 
 Use one branch and PR per issue, never stacked.
 
@@ -52,13 +52,13 @@ When the project sets a PR size limit and the fix would exceed it, split the iss
 
 ## 4. Implement and commit
 
-Search for and reuse existing rules, constants, parsers, and factories before writing them. Commit prerequisite refactors separately first.
+Commit prerequisite refactors separately first.
 
 An issue requiring an irreversible change needs two PRs, each through the full loop. Merge the reversible work first, then the irreversible work.
 
 Keep a mechanical move free of behaviour changes.
 
-Commit each independently explainable change. Stage by path (`git commit -- <paths>`), never `-a` or `git add -A`. Keep review fixes as separate commits until merge. Use Conventional Commits (`<type>[scope][!]: <description>`) for commit subjects and PR titles. Fix a deliberately failing test commit in the same session. Report skipped hooks.
+Commit each independently explainable change. Keep review fixes as separate commits until merge. Fix a deliberately failing test commit in the same session.
 
 ## 5. Verify
 
@@ -78,8 +78,6 @@ After local gates pass, push and open a ready PR against `<base>` with these sec
 6. `## Verification`: exact commands and results
 7. `## External checks`: checks not performed
 8. `## Independent review`: a placeholder until step 9
-
-If the environment supports thread links to PRs, link it now.
 
 ## 7. Independent review
 
@@ -158,7 +156,6 @@ Stop and report without further changes when:
 - no remote exists or the base is ambiguous
 - the selected issue's prerequisite PR is still open
 - delegation is unavailable when review starts
-- the reviewer model is out of quota: report its reset time
 - cleanup cannot establish whether a branch or worktree holds unrecoverable work
 - no eligible issue remains
 - the issue retains two materially different readings after investigation
@@ -166,7 +163,6 @@ Stop and report without further changes when:
 - the reviewer returns `BLOCKED` for evidence outside authorized scope
 - review reaches 5 rounds without `APPROVE`, or open BLOCKER and HIGH findings remain above zero without decreasing between two rounds
 - a required check fails for an unrelated reason twice
-- escalated diagnosis finds no root cause
 - `gh` authentication or merge fails twice
 
 Report the issue, PR, branch, worktree, head, last completed step, and stop evidence so the next run can resume.
