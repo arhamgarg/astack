@@ -20,7 +20,7 @@ Done when section 6 is complete or nothing to review is reported.
 
 ## Reviewer model
 
-The reviewer model is the newest Claude Fable model when you are an Anthropic model, and the newest GPT Astra model when you are an OpenAI model. Use the harness's floating alias where it has one, otherwise the highest version it lists, and record the exact model ID in review evidence. Keep the repository's review policy unchanged unless the user asks.
+The reviewer model is the newest Claude Fable model. Use the harness's floating alias where it has one, otherwise the highest version it lists, and record the exact model ID in review evidence. Keep the repository's review policy unchanged unless the user asks.
 
 ## 1. Stance
 
