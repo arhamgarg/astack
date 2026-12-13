@@ -23,6 +23,8 @@ COMMIT_LONG_VALUES = {
 }
 PUSH_LONG_VALUES = {"--push-option", "--repo", "--receive-pack", "--exec"}
 FORCE_FLAGS = {"-f", "--force", "--force-with-lease", "--force-if-includes"}
+LOOP_KEYWORDS = {"while", "until"}
+BODY_KEYWORDS = {"do", "then", "else", "{"}
 
 
 def deny(reasons):
@@ -192,13 +194,32 @@ def git_problems(words, cwd):
     return reasons
 
 
+def without_quoted_heredocs(command):
+    return HEREDOC.sub(lambda match: "" if match[1] else match[0], command)
+
+
+def foreground_wait_loop(found, tool_input):
+    if tool_input.get("run_in_background"):
+        return False
+    heads = [words[:2] for words, _, _ in found]
+    loops = any(head[0] in LOOP_KEYWORDS for head in heads)
+    sleeps = any(head[0] == "sleep" or head[1:] == ["sleep"] and head[0] in BODY_KEYWORDS for head in heads)
+    return loops and sleeps
+
+
 def main():
     payload = json.load(sys.stdin)
-    command = (payload.get("tool_input") or {}).get("command") or ""
+    tool_input = payload.get("tool_input") or {}
+    command = tool_input.get("command") or ""
+    found = commands(payload)
     reasons = []
-    if ZSH_MODIFIER.search(command):
+    if ZSH_MODIFIER.search(without_quoted_heredocs(command)):
         reasons.append("zsh reads $var:x as a history modifier. Write ${var}:path instead.")
-    for words, _, cwd in commands(payload):
+    if foreground_wait_loop(found, tool_input):
+        reasons.append(
+            "A foreground wait loop holds the shell until the 600 s Bash timeout. Run it with `run_in_background: true` or the Monitor tool. A background task notifies you when it exits, so read its output then instead of polling it."
+        )
+    for words, _, cwd in found:
         reasons += git_problems(words, cwd)
     deny(reasons)
 

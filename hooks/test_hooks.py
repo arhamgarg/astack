@@ -51,8 +51,19 @@ def cases(paths: dict[str, Path]) -> list[tuple[str, str, dict, bool]]:
     def edit(path: Path) -> dict:
         return {"cwd": str(main), "tool_input": {"file_path": str(path), "new_string": "x"}}
 
+    wait_loop = "until grep -q done gate.log; do sleep 15; done; tail gate.log"
+
     return [
         ("bash_checks", "zsh modifier", bash("echo $file:h"), True),
+        ("bash_checks", "zsh modifier in git show", bash("git show $H:scripts/gate.py"), True),
+        ("bash_checks", "zsh modifier in unquoted heredoc", bash("cat <<EOF\n$file:h\nEOF"), True),
+        ("bash_checks", "zsh modifier in quoted heredoc", bash("cat > a.md <<'EOF'\nWrite $var:x as ${var}:x.\nEOF"), False),
+        ("bash_checks", "foreground wait loop", bash(wait_loop), True),
+        ("bash_checks", "while sleep loop", bash("while ! curl -s localhost:8000; do echo wait; sleep 2; done"), True),
+        ("bash_checks", "background wait loop", {"cwd": str(main), "tool_input": {"command": wait_loop, "run_in_background": True}}, False),
+        ("bash_checks", "loop without sleep", bash("while read line; do echo $line; done < a.txt"), False),
+        ("bash_checks", "sleep without loop", bash("sleep 2 && curl -s localhost:8000"), False),
+        ("bash_checks", "loop words in a quoted heredoc", bash("cat > a.sh <<'EOF'\nuntil x; do sleep 1; done\nEOF"), False),
         ("bash_checks", "zsh braces", bash("echo ${file}:h"), False),
         ("bash_checks", "plain worktree add", bash("git -C repo worktree add ../x"), True),
         ("bash_checks", "cow worktree add", bash("git -C repo cow-worktree add -b fix/x ../x origin/main"), False),
