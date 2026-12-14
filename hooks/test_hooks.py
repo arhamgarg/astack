@@ -51,6 +51,9 @@ def cases(paths: dict[str, Path]) -> list[tuple[str, str, dict, bool]]:
     def edit(path: Path) -> dict:
         return {"cwd": str(main), "tool_input": {"file_path": str(path), "new_string": "x"}}
 
+    def agy(name: str, args: dict, cwd: Path = main) -> dict:
+        return {"cwd": str(cwd), "hookEventName": "PreToolUse", "toolCall": {"id": "c1", "name": name, "args": args}}
+
     wait_loop = "until grep -q done gate.log; do sleep 15; done; tail gate.log"
 
     return [
@@ -116,6 +119,16 @@ def cases(paths: dict[str, Path]) -> list[tuple[str, str, dict, bool]]:
         ("edit_checks", "ignored file", edit(main / "scratch.txt"), False),
         ("edit_checks", "repo without AGENTS.md", edit(paths["notes"] / "note.md"), False),
         ("edit_checks", "outside any repo", edit(paths["loose"] / "plan.md"), False),
+        ("bash_checks", "agy add -A", agy("run_command", {"CommandLine": "git add -A"}), True),
+        ("bash_checks", "agy for sleep loop", agy("run_command", {"CommandLine": "for i in 1 2; do sleep 5; done"}), True),
+        ("bash_checks", "agy daemon wait loop", agy("run_command", {"CommandLine": wait_loop, "IsDaemon": True}), False),
+        ("bash_checks", "agy add by path", agy("run_command", {"CommandLine": "git add -- hooks/x.py"}), False),
+        ("publish_checks", "agy dash in commit", agy("run_command", {"CommandLine": "git commit -m 'fix: a \u2014 b'"}), True),
+        ("publish_checks", "agy T3 PR bad title", agy("call_mcp_tool", {"ServerName": "t3-code", "ToolName": "tool_call", "Arguments": {"name": "pull_request_create", "arguments": {"title": "Add x", "body": FULL_BODY}}}), True),
+        ("publish_checks", "agy T3 PR valid", agy("call_mcp_tool", {"ServerName": "t3-code", "ToolName": "tool_call", "Arguments": {"name": "pull_request_create", "arguments": {"title": "fix: x", "body": FULL_BODY}}}), False),
+        ("publish_checks", "agy non-publish MCP", agy("call_mcp_tool", {"ServerName": "t3-code", "ToolName": "tool_search", "Arguments": {"query": "pr"}}), False),
+        ("edit_checks", "agy main checkout", agy("edit_file", {"Path": str(main / "hooks" / "x.py")}), True),
+        ("edit_checks", "agy linked worktree", agy("edit_file", {"Path": str(linked / "hooks" / "x.py")}), False),
     ]
 
 
@@ -124,6 +137,10 @@ def denied(hook: str, payload: dict) -> bool:
         [sys.executable, str(HOOKS / f"{hook}.py")],
         input=json.dumps(payload), capture_output=True, text=True, check=True,
     )
+    if "toolCall" in payload:
+        data = json.loads(result.stdout)
+        assert data.get("decision") in ("allow", "deny"), f"invalid agy response: {result.stdout!r}"
+        return data["decision"] == "deny"
     return bool(result.stdout) and json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
 
 

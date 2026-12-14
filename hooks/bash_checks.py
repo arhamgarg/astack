@@ -27,7 +27,23 @@ LOOP_KEYWORDS = {"for", "while", "until"}
 BODY_KEYWORDS = {"do", "then", "else", "{"}
 
 
-def deny(reasons):
+def is_antigravity(payload):
+    return "toolCall" in payload
+
+
+def tool_args(payload):
+    if is_antigravity(payload):
+        return (payload.get("toolCall") or {}).get("args") or {}
+    return payload.get("tool_input") or {}
+
+
+def deny(reasons, payload=None):
+    if payload is not None and is_antigravity(payload):
+        if reasons:
+            print(json.dumps({"decision": "deny", "reason": " ".join(reasons)}))
+        else:
+            print(json.dumps({"decision": "allow"}))
+        return
     if reasons:
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
@@ -73,8 +89,14 @@ def parse(command):
     return simple
 
 
+def command_text(payload):
+    args = tool_args(payload)
+    key = "CommandLine" if is_antigravity(payload) else "command"
+    return args.get(key) or ""
+
+
 def commands(payload):
-    command = (payload.get("tool_input") or {}).get("command") or ""
+    command = command_text(payload)
     cwd = Path(payload.get("cwd") or ".")
     simple = parse(command)
     found = []
@@ -198,8 +220,9 @@ def without_quoted_heredocs(command):
     return HEREDOC.sub(lambda match: "" if match[1] else match[0], command)
 
 
-def foreground_wait_loop(found, tool_input):
-    if tool_input.get("run_in_background"):
+def foreground_wait_loop(found, payload):
+    args = tool_args(payload)
+    if args.get("IsDaemon") if is_antigravity(payload) else args.get("run_in_background"):
         return False
     heads = [words[:2] for words, _, _ in found]
     loops = any(head[0] in LOOP_KEYWORDS for head in heads)
@@ -209,19 +232,18 @@ def foreground_wait_loop(found, tool_input):
 
 def main():
     payload = json.load(sys.stdin)
-    tool_input = payload.get("tool_input") or {}
-    command = tool_input.get("command") or ""
+    command = command_text(payload)
     found = commands(payload)
     reasons = []
     if ZSH_MODIFIER.search(without_quoted_heredocs(command)):
         reasons.append("zsh reads $var:x as a history modifier. Write ${var}:path instead.")
-    if foreground_wait_loop(found, tool_input):
+    if foreground_wait_loop(found, payload):
         reasons.append(
             "A foreground wait loop holds the shell until the 600 s Bash timeout. Run it with `run_in_background: true` or the Monitor tool. A background task notifies you when it exits, so read its output then instead of polling it."
         )
     for words, _, cwd in found:
         reasons += git_problems(words, cwd)
-    deny(reasons)
+    deny(reasons, payload)
 
 
 if __name__ == "__main__":

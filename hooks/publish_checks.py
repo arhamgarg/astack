@@ -11,6 +11,7 @@ from bash_checks import (
     deny,
     git,
     git_output,
+    is_antigravity,
     options,
 )
 
@@ -128,11 +129,32 @@ def t3_problems(tool, tool_input, cwd):
     return reasons
 
 
+def t3_call(payload):
+    if not is_antigravity(payload):
+        tool = payload.get("tool_name")
+        return (tool, payload.get("tool_input") or {}) if tool in T3_TEXT else None
+    call = payload.get("toolCall") or {}
+    if call.get("name") != "call_mcp_tool":
+        return None
+    args = call.get("args") or {}
+    if args.get("ServerName") != "t3-code":
+        return None
+    inner_tool = args.get("ToolName")
+    inner_args = args.get("Arguments") or {}
+    if inner_tool == "tool_call":
+        name = inner_args.get("name")
+        tool = f"mcp__t3-code__{name}" if isinstance(name, str) else None
+        return (tool, inner_args.get("arguments") or {}) if tool in T3_TEXT else None
+    tool = f"mcp__t3-code__{inner_tool}" if isinstance(inner_tool, str) else None
+    return (tool, inner_args) if tool in T3_TEXT else None
+
+
 def main():
     payload = json.load(sys.stdin)
-    tool = payload.get("tool_name")
-    if tool in T3_TEXT:
-        deny(t3_problems(tool, payload.get("tool_input") or {}, Path(payload.get("cwd") or ".")))
+    t3 = t3_call(payload)
+    if t3 is not None:
+        tool, tool_input = t3
+        deny(t3_problems(tool, tool_input, Path(payload.get("cwd") or ".")), payload)
         return
     reasons = []
     for words, stdin, cwd in commands(payload):
@@ -140,7 +162,7 @@ def main():
         if parsed and parsed[0] == "commit":
             reasons += commit_problems(parsed[1], stdin, parsed[2])
         reasons += gh_problems(words, stdin, cwd)
-    deny(reasons)
+    deny(reasons, payload)
 
 
 if __name__ == "__main__":
