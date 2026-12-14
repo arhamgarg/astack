@@ -60,6 +60,7 @@ def cases(paths: dict[str, Path]) -> list[tuple[str, str, dict, bool]]:
         ("bash_checks", "zsh modifier in quoted heredoc", bash("cat > a.md <<'EOF'\nWrite $var:x as ${var}:x.\nEOF"), False),
         ("bash_checks", "foreground wait loop", bash(wait_loop), True),
         ("bash_checks", "while sleep loop", bash("while ! curl -s localhost:8000; do echo wait; sleep 2; done"), True),
+        ("bash_checks", "for sleep loop", bash("for i in $(seq 1 30); do grep -q done gate.log && break; sleep 10; done"), True),
         ("bash_checks", "background wait loop", {"cwd": str(main), "tool_input": {"command": wait_loop, "run_in_background": True}}, False),
         ("bash_checks", "loop without sleep", bash("while read line; do echo $line; done < a.txt"), False),
         ("bash_checks", "sleep without loop", bash("sleep 2 && curl -s localhost:8000"), False),

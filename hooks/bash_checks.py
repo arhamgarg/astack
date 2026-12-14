@@ -23,7 +23,7 @@ COMMIT_LONG_VALUES = {
 }
 PUSH_LONG_VALUES = {"--push-option", "--repo", "--receive-pack", "--exec"}
 FORCE_FLAGS = {"-f", "--force", "--force-with-lease", "--force-if-includes"}
-LOOP_KEYWORDS = {"while", "until"}
+LOOP_KEYWORDS = {"for", "while", "until"}
 BODY_KEYWORDS = {"do", "then", "else", "{"}
 
 
