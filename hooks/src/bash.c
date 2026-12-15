@@ -78,6 +78,17 @@ static bool bare_du(const CmdVec *cmds) {
     return false;
 }
 
+static bool bare_find(const CmdVec *cmds) {
+    for (size_t i = 0; i < cmds->len; i++) {
+        const StrVec *w = &cmds->items[i].words;
+        size_t off = head_offset(w);
+        if (off < w->len && strcmp(w->items[off], "find") == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool timing_loop(const CmdVec *cmds) {
     bool loops = false;
     for (size_t i = 0; i < cmds->len; i++) {
@@ -248,6 +259,12 @@ void run_bash_checks(const JsonVal *root, const CmdVec *cmds, StrVec *reasons) {
         sv_push_dup(
             reasons,
             "Use `dua aggregate <path>` (or `dua <path>`) instead of `du` for parallel disk sizing. Use `/usr/bin/du` when POSIX `du` flags are required."
+        );
+    }
+    if (bare_find(cmds)) {
+        sv_push_dup(
+            reasons,
+            "Use `fd` instead of `find` for parallel file search. Use `/usr/bin/find` when POSIX `find` flags such as `-exec`, `-mtime`, `-size`, or `-delete` are required."
         );
     }
     if (timing_loop(cmds)) {
