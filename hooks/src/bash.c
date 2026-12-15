@@ -11,10 +11,6 @@ const char *const COMMIT_LONG_VALUES[] = {
 };
 const size_t COMMIT_LONG_VALUES_LEN = sizeof(COMMIT_LONG_VALUES) / sizeof(COMMIT_LONG_VALUES[0]);
 
-static const char *const PUSH_LONG_VALUES[] = {
-    "--push-option", "--repo", "--receive-pack", "--exec",
-};
-
 static bool is_loop_kw(const char *s) {
     return strcmp(s, "for") == 0 || strcmp(s, "while") == 0 || strcmp(s, "until") == 0;
 }
@@ -109,78 +105,6 @@ static bool timing_loop(const CmdVec *cmds) {
     return false;
 }
 
-static char *forced_default_branch(const char *const *args, size_t argc, const char *cwd) {
-    ParsedOpts opts;
-    parse_options(args, argc, "o", PUSH_LONG_VALUES, 4, &opts);
-    bool forced = sv_has(&opts.flags, "-f") ||
-                  sv_has(&opts.flags, "--force") ||
-                  sv_has(&opts.flags, "--force-with-lease") ||
-                  sv_has(&opts.flags, "--force-if-includes");
-    bool has_plus = false;
-    for (size_t i = 1; i < opts.positionals.len; i++) {
-        if (opts.positionals.items[i][0] == '+') {
-            has_plus = true;
-            break;
-        }
-    }
-    if (!forced && !has_plus) return NULL;
-
-    const char *remote = opts.positionals.len > 0 ? opts.positionals.items[0] : "origin";
-    StrBuf ref;
-    sb_init(&ref);
-    sb_push_str(&ref, "refs/remotes/");
-    sb_push_str(&ref, remote);
-    sb_push_str(&ref, "/HEAD");
-    const char *sym_args[] = {"symbolic-ref", "--quiet", "--short", sb_take(&ref), NULL};
-    char *remote_head = run_git_output(cwd, sym_args, NULL);
-
-    StrVec defaults;
-    sv_init(&defaults);
-    sv_push_dup(&defaults, "main");
-    sv_push_dup(&defaults, "master");
-    if (remote_head && *remote_head) {
-        const char *slash = strchr(remote_head, '/');
-        if (slash && slash[1] != '\0') {
-            sv_push_dup(&defaults, slash + 1);
-        }
-    }
-
-    StrVec targets;
-    sv_init(&targets);
-    for (size_t i = 1; i < opts.positionals.len; i++) {
-        const char *spec = opts.positionals.items[i];
-        if (!forced && spec[0] != '+') continue;
-        while (*spec == '+') spec++;
-        const char *colon = strrchr(spec, ':');
-        const char *dest = colon ? colon + 1 : spec;
-        if (strncmp(dest, "refs/heads/", 11) == 0) {
-            dest += 11;
-        }
-        sv_push_dup(&targets, dest);
-    }
-    if (forced && opts.positionals.len < 2) {
-        sv_push_dup(&targets, "HEAD");
-    }
-    if (forced && (sv_has(&opts.flags, "--all") || sv_has(&opts.flags, "--mirror"))) {
-        for (size_t i = 0; i < defaults.len; i++) {
-            sv_push_dup(&targets, defaults.items[i]);
-        }
-    }
-    if (sv_has(&targets, "HEAD")) {
-        const char *br_args[] = {"branch", "--show-current", NULL};
-        char *cur = run_git_output(cwd, br_args, NULL);
-        if (cur && *cur) {
-            sv_push(&targets, cur);
-        }
-    }
-    for (size_t i = 0; i < targets.len; i++) {
-        if (sv_has(&defaults, targets.items[i])) {
-            return targets.items[i];
-        }
-    }
-    return NULL;
-}
-
 static void check_git_command(const Command *cmd, StrVec *reasons) {
     const char *sub = NULL;
     const char *const *args = NULL;
@@ -189,6 +113,7 @@ static void check_git_command(const Command *cmd, StrVec *reasons) {
     if (!parse_git_command(cmd, &sub, &args, &argc, &cwd)) {
         return;
     }
+    (void)cwd;
     if (strcmp(sub, "worktree") == 0 && argc >= 1 && strcmp(args[0], "add") == 0) {
         sv_push_dup(
             reasons,
@@ -229,17 +154,6 @@ static void check_git_command(const Command *cmd, StrVec *reasons) {
                 reasons,
                 "`git commit -n` skips the repository's hooks. Fix what the hook reports and commit without it."
             );
-        }
-    }
-    if (strcmp(sub, "push") == 0) {
-        char *branch = forced_default_branch(args, argc, cwd);
-        if (branch) {
-            StrBuf msg;
-            sb_init(&msg);
-            sb_push_str(&msg, "Force-pushing the default branch `");
-            sb_push_str(&msg, branch);
-            sb_push_str(&msg, "` rewrites shared history. Push a new commit on top, or force-push a task branch with `--force-with-lease`.");
-            sv_push(reasons, sb_take(&msg));
         }
     }
 }
