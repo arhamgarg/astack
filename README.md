@@ -10,15 +10,15 @@ The agent instructions, skills and hooks I use every day.
 
 | Skill | Say | What it does |
 |---|---|---|
-| [`ship`](skills/ship/SKILL.md) | "ship the next issue" | Takes a GitHub issue to a merged PR: branch, fix, checks, independent review, merge, and cleanup. |
-| [`review`](skills/review/SKILL.md) | "review this PR" | Reviews a PR, branch, commit, or diff for bugs and merge safety, ranked by risk. |
-| [`audit`](skills/audit/SKILL.md) | "audit this" | Finds tech debt and architecture problems with `path:line` evidence, and files issues when asked. |
-| [`verify`](skills/verify/SKILL.md) | "prove this invariant" | Checks a property with contracts, property tests, model checking, or a Lean proof. |
-| [`guardrails`](skills/guardrails/SKILL.md) | "add guardrails to this repo" | Copies eleven mechanical checks into a repo, such as no comments, Markdown that may only shrink, reviewed suppressions, and Conventional Commits subjects, and sets up ruff API bans and import layer contracts. |
-| [`design`](skills/design/SKILL.md) | "design a page" | Ranks the user, the host and the project's design system above its reference, builds small changes itself or hands a new page to a builder, and checks the result against hard rules for contrast, keyboard use and motion. |
-| [`engineering`](skills/engineering/SKILL.md) | (automatic) | Working rules for code: the simplest fix, no comments, behaviour tests, and the checks each change needs. |
-| [`unslop`](skills/unslop/SKILL.md) | (automatic) | Rules for plain prose: no AI vocabulary, no dashes, and one idea per sentence. |
-| [`instructions`](skills/instructions/SKILL.md) | (automatic) | Rules for writing and pruning `AGENTS.md` and `SKILL.md` files. |
+| [`ship`](skills/ship/SKILL.md) | "ship the next issue" | Takes a GitHub issue to a merged PR with review and cleanup. |
+| [`review`](skills/review/SKILL.md) | "review this PR" | Reviews a PR, branch, commit, or diff for bugs and merge safety. |
+| [`audit`](skills/audit/SKILL.md) | "audit this" | Audits code for tech debt with `path:line` evidence and files issues when asked. |
+| [`verify`](skills/verify/SKILL.md) | "prove this invariant" | Proves or checks invariants with contracts, property tests, model checking, or Lean. |
+| [`guardrails`](skills/guardrails/SKILL.md) | "add guardrails to this repo" | Installs eleven mechanical repo checks, ruff API bans, and import layer contracts. |
+| [`design`](skills/design/SKILL.md) | "design a page" | Designs and checks web UIs and charts for contrast, keyboard use, and motion. |
+| [`engineering`](skills/engineering/SKILL.md) | (automatic) | Coding, testing, performance, and verification rules. |
+| [`unslop`](skills/unslop/SKILL.md) | (automatic) | Plain technical prose with no AI filler or dashes. |
+| [`instructions`](skills/instructions/SKILL.md) | (automatic) | Rules for writing and pruning `AGENTS.md` and `SKILL.md`. |
 
 Some skills call others. Install the ones they need too:
 
@@ -33,9 +33,9 @@ The hooks live in [`hooks/src/`](hooks/src) and compile to a single native binar
 
 | Mode | Runs on | What it does |
 |---|---|---|
-| `guard bash` | every Bash command | Refuses zsh's `$var:x` history modifier, foreground wait loops, bare `du` (use `dua`), bare `find` (use `fd`), manual `time` loops (use `hyperfine`), `git add -A`, `git add .`, `git commit -a`, `--no-verify`, `git commit -n`, and `git worktree add` (use `git cow-worktree add`). Also runs the publish checks on `git commit` and `gh pr`/`gh issue` text in the same pass. |
-| `guard publish` | the T3 PR and issue tools | Reads the `title`, `body`, and `comment` fields (and `git commit`/`gh` commands if called directly). Refuses en and em dashes and machine-local paths such as `/Users/`, `/tmp/`, and `.worktrees/` everywhere. In a repository with an `AGENTS.md` at its root, it also refuses a commit subject or PR title that is not Conventional Commits, and a PR body without the `ship` sections in order. |
-| `guard edit` | every Edit, Write, MultiEdit, and NotebookEdit call | Refuses an edit to a file that git does not ignore in the main checkout of a repository with an `AGENTS.md` at its root, and names the `git cow-worktree add` command for a linked worktree. Repositories without an `AGENTS.md`, ignored files, and paths outside any repository are allowed. |
+| `guard bash` | Bash commands | Refuses `$var:x` modifiers, foreground wait loops, bare `du` (`dua`), bare `find` (`fd`), `time` loops (`hyperfine`), `git add -A` and `.`, `git commit -a` and `-n`, `--no-verify`, and `git worktree add` (`git cow-worktree add`), plus `publish` checks on `git commit` and `gh`. |
+| `guard publish` | T3 PR and issue tools | Refuses en and em dashes and local paths (`/Users/`, `/tmp/`, `.worktrees/`). In repos with `AGENTS.md`, requires Conventional Commits subjects and ordered `ship` PR sections. |
+| `guard edit` | File edits | Refuses edits to tracked files in the main checkout of repos with `AGENTS.md`, pointing to `git cow-worktree add`. |
 
 ## Install
 
