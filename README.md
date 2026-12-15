@@ -43,8 +43,6 @@ The hooks live in [`hooks/src/`](hooks/src) and compile to a single native binar
 git clone https://github.com/arhamgarg/astack
 cp -R astack/skills/* ~/.claude/skills/
 cp astack/AGENTS.md ~/.claude/CLAUDE.md
-cp -R astack/skills/* ~/.codex/skills/
-cp astack/AGENTS.md ~/.codex/AGENTS.md
 ```
 
 To install the hooks, compile `guard` and register it in `~/.claude/settings.json`:
