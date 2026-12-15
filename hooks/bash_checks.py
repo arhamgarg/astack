@@ -220,6 +220,25 @@ def without_quoted_heredocs(command):
     return HEREDOC.sub(lambda match: "" if match[1] else match[0], command)
 
 
+def command_head(words):
+    index = 0
+    while index < len(words) and words[index] in BODY_KEYWORDS:
+        index += 1
+    return words[index:]
+
+
+def bare_du(found):
+    return any(head and head[0] == "du" for head in (command_head(words) for words, _, _ in found))
+
+
+def timing_loop(found):
+    loops = any(words[0] in LOOP_KEYWORDS for words, _, _ in found)
+    if not loops:
+        return False
+    heads = [command_head(words) for words, _, _ in found]
+    return any(head and Path(head[0]).name == "time" and len(head) > 1 for head in heads)
+
+
 def foreground_wait_loop(found, payload):
     args = tool_args(payload)
     if args.get("IsDaemon") if is_antigravity(payload) else args.get("run_in_background"):
@@ -240,6 +259,14 @@ def main():
     if foreground_wait_loop(found, payload):
         reasons.append(
             "A foreground wait loop holds the shell until the 600 s Bash timeout. Run it with `run_in_background: true` or the Monitor tool. A background task notifies you when it exits, so read its output then instead of polling it."
+        )
+    if bare_du(found):
+        reasons.append(
+            "Use `dua aggregate <path>` (or `dua <path>`) instead of `du` for parallel disk sizing. Use `/usr/bin/du` when POSIX `du` flags are required."
+        )
+    if timing_loop(found):
+        reasons.append(
+            "Use `hyperfine --warmup 1 --runs <n> '<cmd>'` instead of a manual `time` loop."
         )
     for words, _, cwd in found:
         reasons += git_problems(words, cwd)
