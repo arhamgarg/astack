@@ -7,6 +7,8 @@ import tempfile
 from pathlib import Path
 
 HOOKS = Path(__file__).resolve().parent
+BINARY = HOOKS / "guard"
+SOURCES = sorted((HOOKS / "src").glob("*.[ch]"))
 FULL_BODY = "\n".join(
     f"## {name}\nText."
     for name in (
@@ -134,6 +136,9 @@ def cases(paths: dict[str, Path]) -> list[tuple[str, str, dict, bool]]:
         ("bash_checks", "agy add by path", agy("run_command", {"CommandLine": "git add -- hooks/x.py"}), False),
         ("bash_checks", "agy bare du", agy("run_command", {"CommandLine": "du -sh /tmp"}), True),
         ("bash_checks", "agy for time loop", agy("run_command", {"CommandLine": "for i in 1 2 3; do time ls; done"}), True),
+        ("bash_checks", "merged bash catches commit dash", bash("git commit -m 'fix: a \u2014 b' -- hooks/x.py"), True),
+        ("bash_checks", "merged bash catches non-Conventional commit", bash("git commit -m 'Fix the bug' -- hooks/x.py"), True),
+        ("bash_checks", "merged bash allows valid commit", bash("git commit -m 'fix: valid subject' -- hooks/x.py"), False),
         ("publish_checks", "agy dash in commit", agy("run_command", {"CommandLine": "git commit -m 'fix: a \u2014 b'"}), True),
         ("publish_checks", "agy T3 PR bad title", agy("call_mcp_tool", {"ServerName": "t3-code", "ToolName": "tool_call", "Arguments": {"name": "pull_request_create", "arguments": {"title": "Add x", "body": FULL_BODY}}}), True),
         ("publish_checks", "agy T3 PR valid", agy("call_mcp_tool", {"ServerName": "t3-code", "ToolName": "tool_call", "Arguments": {"name": "pull_request_create", "arguments": {"title": "fix: x", "body": FULL_BODY}}}), False),
@@ -143,9 +148,23 @@ def cases(paths: dict[str, Path]) -> list[tuple[str, str, dict, bool]]:
     ]
 
 
+MODES = {"bash_checks": "bash", "publish_checks": "publish", "edit_checks": "edit"}
+
+
+def ensure_binary() -> None:
+    newest = max(src.stat().st_mtime for src in SOURCES)
+    if BINARY.is_file() and BINARY.stat().st_mtime >= newest:
+        return
+    c_files = [str(src) for src in SOURCES if src.suffix == ".c"]
+    subprocess.run(
+        ["cc", "-O2", "-Wall", "-Wextra", "-Werror", "-o", str(BINARY), *c_files],
+        check=True,
+    )
+
+
 def denied(hook: str, payload: dict) -> bool:
     result = subprocess.run(
-        [sys.executable, str(HOOKS / f"{hook}.py")],
+        [str(BINARY), MODES[hook]],
         input=json.dumps(payload), capture_output=True, text=True, check=True,
     )
     if "toolCall" in payload:
@@ -156,10 +175,11 @@ def denied(hook: str, payload: dict) -> bool:
 
 
 def problems() -> list[str]:
+    ensure_binary()
     with tempfile.TemporaryDirectory() as directory:
         paths = repositories(Path(directory).resolve())
         return [
-            f"hooks/{hook}.py: {name} should {'deny' if expected else 'allow'}"
+            f"hooks/{hook}: {name} should {'deny' if expected else 'allow'}"
             for hook, name, payload, expected in cases(paths)
             if denied(hook, payload) != expected
         ]

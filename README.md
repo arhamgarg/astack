@@ -29,11 +29,13 @@ Some skills call others. Install the ones they need too:
 
 ## Hooks
 
-| Hook | Runs on | What it does |
+The hooks live in [`hooks/src/`](hooks/src) and compile to a single native binary `hooks/guard` (`cc -O2 -o hooks/guard hooks/src/*.c`).
+
+| Mode | Runs on | What it does |
 |---|---|---|
-| [`bash_checks.py`](hooks/bash_checks.py) | every Bash command | Refuses zsh's `$var:x` history modifier, `git add -A`, `git add .`, `git commit -a`, `--no-verify`, `git commit -n`, `git worktree add` (use `git cow-worktree add`), and a force push to the default branch. |
-| [`publish_checks.py`](hooks/publish_checks.py) | every Bash command, and the T3 PR and issue tools | Reads the text of `git commit`, of `gh pr` and `gh issue` create, edit, comment, and review, and of the T3 tools' `title`, `body`, and `comment` fields. Refuses en and em dashes and machine-local paths such as `/Users/`, `/tmp/`, and `.worktrees/` everywhere. In a repository with an `AGENTS.md` at its root, it also refuses a commit subject or PR title that is not Conventional Commits, and a PR body without the `ship` sections in order. |
-| [`edit_checks.py`](hooks/edit_checks.py) | every Edit, Write, MultiEdit, and NotebookEdit call | Refuses an edit to a file that git does not ignore in the main checkout of a repository with an `AGENTS.md` at its root, and names the `git cow-worktree add` command for a linked worktree. Repositories without an `AGENTS.md`, ignored files, and paths outside any repository are allowed. |
+| `guard bash` | every Bash command | Refuses zsh's `$var:x` history modifier, foreground wait loops, bare `du` (use `dua`), manual `time` loops (use `hyperfine`), `git add -A`, `git add .`, `git commit -a`, `--no-verify`, `git commit -n`, `git worktree add` (use `git cow-worktree add`), and a force push to the default branch. Also runs the publish checks on `git commit` and `gh pr`/`gh issue` text in the same pass. |
+| `guard publish` | the T3 PR and issue tools | Reads the `title`, `body`, and `comment` fields (and `git commit`/`gh` commands if called directly). Refuses en and em dashes and machine-local paths such as `/Users/`, `/tmp/`, and `.worktrees/` everywhere. In a repository with an `AGENTS.md` at its root, it also refuses a commit subject or PR title that is not Conventional Commits, and a PR body without the `ship` sections in order. |
+| `guard edit` | every Edit, Write, MultiEdit, and NotebookEdit call | Refuses an edit to a file that git does not ignore in the main checkout of a repository with an `AGENTS.md` at its root, and names the `git cow-worktree add` command for a linked worktree. Repositories without an `AGENTS.md`, ignored files, and paths outside any repository are allowed. |
 
 ## Install
 
@@ -45,11 +47,11 @@ cp -R astack/skills/* ~/.codex/skills/
 cp astack/AGENTS.md ~/.codex/AGENTS.md
 ```
 
-To install the hooks, copy them and register each one in `~/.claude/settings.json`. `publish_checks.py` and `edit_checks.py` import `bash_checks.py`, so keep all three in one folder:
+To install the hooks, compile `guard` and register it in `~/.claude/settings.json`:
 
 ```bash
 mkdir -p ~/.claude/hooks
-cp astack/hooks/*.py ~/.claude/hooks/
+cc -O2 -Wall -Wextra -Werror -o ~/.claude/hooks/guard astack/hooks/src/*.c
 ```
 
 ```json
@@ -59,17 +61,16 @@ cp astack/hooks/*.py ~/.claude/hooks/
       {
         "matcher": "Bash",
         "hooks": [
-          { "type": "command", "command": "python3 $HOME/.claude/hooks/bash_checks.py", "timeout": 10 },
-          { "type": "command", "command": "python3 $HOME/.claude/hooks/publish_checks.py", "timeout": 10 }
+          { "type": "command", "command": "$HOME/.claude/hooks/guard bash", "timeout": 10 }
         ]
       },
       {
         "matcher": "mcp__t3-code__(pull_request_create|pull_request_update|pull_request_respond|create_issue|comment_on_issue)",
-        "hooks": [{ "type": "command", "command": "python3 $HOME/.claude/hooks/publish_checks.py", "timeout": 10 }]
+        "hooks": [{ "type": "command", "command": "$HOME/.claude/hooks/guard publish", "timeout": 10 }]
       },
       {
         "matcher": "Edit|Write|MultiEdit|NotebookEdit",
-        "hooks": [{ "type": "command", "command": "python3 $HOME/.claude/hooks/edit_checks.py", "timeout": 10 }]
+        "hooks": [{ "type": "command", "command": "$HOME/.claude/hooks/guard edit", "timeout": 10 }]
       }
     ]
   }
@@ -83,7 +84,7 @@ cp astack/hooks/*.py ~/.claude/hooks/
 - `uv`, `ruff`, and `ty` for Python work under `engineering`.
 - [`git-cow-worktree`](https://github.com/josharian/git-cow-worktree) on `PATH` for the worktrees `engineering` creates (`go install github.com/josharian/git-cow-worktree@latest`).
 - Lean 4 or Dafny for proofs in `verify`, when a property needs one.
-- Python 3.11 or later for the `guardrails` checks and the hooks in [`hooks/`](hooks), and gitleaks 8.30.1 or later for the secret scan in `guardrails`.
+- A C compiler (`cc`) to build the hooks in [`hooks/src/`](hooks/src), Python 3.11 or later for [`check.py`](check.py) and the `guardrails` checks, and gitleaks 8.30.1 or later for the secret scan in `guardrails`.
 
 ## Make them yours
 
