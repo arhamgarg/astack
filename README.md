@@ -33,7 +33,7 @@ The hooks live in [`hooks/src/`](hooks/src) and compile to a single native binar
 
 | Mode | Runs on | What it does |
 |---|---|---|
-| `guard bash` | Bash commands | Refuses `$var:x` modifiers, foreground wait loops, bare `du` (`dua`), bare `find` (`fd`), `time` loops (`hyperfine`), `git add -A` and `.`, `git commit -a` and `-n`, `--no-verify`, and `git worktree add` (`git cow-worktree add`), plus `publish` checks on `git commit` and `gh`. |
+| `guard bash` | Bash commands | Refuses `$var:x` modifiers, foreground wait loops, bare `du` (`dua`), bare `find` (`fd`), `time` loops (`hyperfine`), `git add -A` and `.`, `git commit -a` and `-n`, `--no-verify`, `git worktree add` (`git cow-worktree add`), and the `edit` check on shell writes, plus `publish` checks on `git commit` and `gh`. |
 | `guard publish` | T3 PR and issue tools | Refuses en and em dashes and local paths (`/Users/`, `/tmp/`, `.worktrees/`). In repos with `AGENTS.md`, requires Conventional Commits subjects and ordered `ship` PR sections. |
 | `guard edit` | File edits | Refuses edits to tracked files in the main checkout of repos with `AGENTS.md`, pointing to `git cow-worktree add`. |
 

@@ -105,6 +105,133 @@ static bool timing_loop(const CmdVec *cmds) {
     return false;
 }
 
+static const char *const COPY_TOOLS[] = {"cp", "mv", "install", "ln", "rsync"};
+static const char *const REMOVE_TOOLS[] = {"rm", "touch", "truncate", "unlink"};
+static const char *const SCRIPT_RUNNERS[] = {"python", "node", "ruby", "perl", "bun", "deno"};
+static const char *const WRITE_CALLS[] = {
+    "write_text(", "write_bytes(", "writeFileSync(", "appendFileSync(", "File.write(",
+    "shutil.copy", "shutil.move", "os.remove(", ".unlink(", "os.rename(",
+};
+
+static bool in_list(const char *s, const char *const *list, size_t len) {
+    for (size_t i = 0; i < len; i++) {
+        if (strcmp(s, list[i]) == 0) return true;
+    }
+    return false;
+}
+
+static bool is_runner(const char *head) {
+    for (size_t i = 0; i < sizeof(SCRIPT_RUNNERS) / sizeof(SCRIPT_RUNNERS[0]); i++) {
+        if (strncmp(head, SCRIPT_RUNNERS[i], strlen(SCRIPT_RUNNERS[i])) == 0) return true;
+    }
+    return false;
+}
+
+static bool is_flag(const char *s) {
+    return s[0] == '-' && s[1] != '\0';
+}
+
+static void note_target(const char *cwd, const char *raw, bool must_exist, StrVec *tops) {
+    if (!raw || !*raw || strchr(raw, '$') || strchr(raw, '`')) return;
+    char *path = resolve_path(cwd, raw);
+    if (must_exist && !is_regular_file(path)) return;
+    char *top = NULL;
+    if (main_checkout_target(path, &top) && !sv_has(tops, top)) {
+        sv_push(tops, top);
+    }
+}
+
+static bool in_place_flag(const StrVec *w, size_t start, const char *stops) {
+    for (size_t i = start; i < w->len; i++) {
+        const char *a = w->items[i];
+        if (strcmp(a, "--") == 0) break;
+        if (strncmp(a, "--in-place", 10) == 0) return true;
+        if (a[0] != '-' || a[1] == '-') continue;
+        for (const char *c = a + 1; *c && !strchr(stops, *c); c++) {
+            if (*c == 'i') return true;
+        }
+    }
+    return false;
+}
+
+static bool opens_for_write(const char *s) {
+    for (const char *p = strstr(s, "open("); p; p = strstr(p + 5, "open(")) {
+        for (const char *q = p + 5; *q && *q != ')' && *q != '\n'; q++) {
+            if ((*q == '\'' || *q == '"') && strchr("wax", q[1]) && q[1]) return true;
+            if ((*q == '\'' || *q == '"') && q[1] == 'r' && q[2] == '+') return true;
+        }
+    }
+    for (size_t i = 0; i < sizeof(WRITE_CALLS) / sizeof(WRITE_CALLS[0]); i++) {
+        if (strstr(s, WRITE_CALLS[i])) return true;
+    }
+    return false;
+}
+
+static void script_targets(const Command *cmd, size_t off, StrVec *tops) {
+    const StrVec *w = &cmd->words;
+    const char *script = NULL;
+    for (size_t i = off + 1; i + 1 < w->len; i++) {
+        if (strcmp(w->items[i], "-c") == 0 || strcmp(w->items[i], "-e") == 0) {
+            script = w->items[i + 1];
+            break;
+        }
+    }
+    if (!script) script = cmd->stdin_text;
+    if (!script || !opens_for_write(script)) return;
+    note_target(cmd->cwd, "-", false, tops);
+    for (const char *p = script; *p; p++) {
+        if ((*p != '\'' && *p != '"') || (p[1] != '/' && !(p[1] == '~' && p[2] == '/'))) continue;
+        const char *end = p + 1;
+        while (*end && *end != *p && *end != '\n') end++;
+        if (*end != *p) continue;
+        char *lit = xstrndup(p + 1, (size_t)(end - p - 1));
+        note_target(cmd->cwd, lit, false, tops);
+        p = end;
+    }
+}
+
+static void main_checkout_writes(const CmdVec *cmds, StrVec *reasons) {
+    StrVec tops;
+    sv_init(&tops);
+    for (size_t i = 0; i < cmds->len; i++) {
+        const Command *cmd = &cmds->items[i];
+        const StrVec *w = &cmd->words;
+        for (size_t r = 0; r < cmd->redirects.len; r++) {
+            note_target(cmd->cwd, cmd->redirects.items[r], false, &tops);
+        }
+        size_t off = head_offset(w);
+        if (off >= w->len) continue;
+        const char *head = path_base(w->items[off]);
+        bool sed = strcmp(head, "sed") == 0 || strcmp(head, "gsed") == 0;
+        bool perl = strcmp(head, "perl") == 0;
+        if (sed || perl) {
+            if (in_place_flag(w, off + 1, sed ? "" : "eEMmIxlCd0")) {
+                for (size_t j = off + 1; j < w->len; j++) {
+                    if (!is_flag(w->items[j])) note_target(cmd->cwd, w->items[j], true, &tops);
+                }
+                continue;
+            }
+        }
+        if (strcmp(head, "tee") == 0 || in_list(head, REMOVE_TOOLS, sizeof(REMOVE_TOOLS) / sizeof(REMOVE_TOOLS[0]))) {
+            for (size_t j = off + 1; j < w->len; j++) {
+                if (!is_flag(w->items[j])) note_target(cmd->cwd, w->items[j], false, &tops);
+            }
+        } else if (in_list(head, COPY_TOOLS, sizeof(COPY_TOOLS) / sizeof(COPY_TOOLS[0]))) {
+            for (size_t j = w->len; j > off + 1; j--) {
+                if (!is_flag(w->items[j - 1])) {
+                    note_target(cmd->cwd, w->items[j - 1], false, &tops);
+                    break;
+                }
+            }
+        } else if (is_runner(head)) {
+            script_targets(cmd, off, &tops);
+        }
+    }
+    for (size_t t = 0; t < tops.len; t++) {
+        main_checkout_reasons(tops.items[t], reasons);
+    }
+}
+
 static void check_git_command(const Command *cmd, StrVec *reasons) {
     const char *sub = NULL;
     const char *const *args = NULL;
@@ -190,4 +317,5 @@ void run_bash_checks(const JsonVal *root, const CmdVec *cmds, StrVec *reasons) {
     for (size_t i = 0; i < cmds->len; i++) {
         check_git_command(&cmds->items[i], reasons);
     }
+    main_checkout_writes(cmds, reasons);
 }

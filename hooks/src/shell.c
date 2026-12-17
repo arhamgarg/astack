@@ -273,6 +273,7 @@ void extract_commands(const JsonVal *root, CmdVec *out) {
     CmdVec raw = {NULL, 0, 0};
     Command cur;
     sv_init(&cur.words);
+    sv_init(&cur.redirects);
     cur.stdin_text = NULL;
     cur.cwd = NULL;
     cv_push(&raw, cur);
@@ -283,6 +284,7 @@ void extract_commands(const JsonVal *root, CmdVec *out) {
         if (all_in(tok, "();|&\n")) {
             Command next;
             sv_init(&next.words);
+            sv_init(&next.redirects);
             next.stdin_text = NULL;
             next.cwd = NULL;
             cv_push(&raw, next);
@@ -291,6 +293,9 @@ void extract_commands(const JsonVal *root, CmdVec *out) {
             size_t hidx = 0;
             if (strcmp(tok, "<<") == 0 && parse_heredoc_mark(target, &hidx) && hidx < bodies.len) {
                 raw.items[raw.len - 1].stdin_text = bodies.items[hidx];
+            } else if (strchr(tok, '>') && !strchr(tok, '<') && strcmp(tok, ">&") != 0 &&
+                       target[0] && !all_in(target, "();|&<>\n")) {
+                sv_push_dup(&raw.items[raw.len - 1].redirects, target);
             }
             idx++;
         } else {
@@ -317,6 +322,7 @@ void extract_commands(const JsonVal *root, CmdVec *out) {
         for (size_t j = off; j < w->len; j++) {
             sv_push(&c.words, w->items[j]);
         }
+        c.redirects = raw.items[i].redirects;
         c.stdin_text = raw.items[i].stdin_text;
         c.cwd = xstrdup(cwd);
         cv_push(out, c);

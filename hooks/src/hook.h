@@ -45,6 +45,7 @@ struct JsonVal {
 
 typedef struct {
     StrVec words;
+    StrVec redirects;
     char *stdin_text;
     char *cwd;
 } Command;
@@ -84,6 +85,9 @@ bool is_directory(const char *p);
 char *read_file_text(const char *p);
 char *read_all_stdin(void);
 char *find_repo_root(const char *start_dir, bool *is_main_checkout);
+char *parent_dir(const char *p);
+bool main_checkout_target(const char *path, char **top_out);
+void main_checkout_reasons(const char *top, StrVec *reasons);
 char *run_git_output(const char *cwd, const char *const *args, int *exit_code);
 
 JsonVal *json_parse(const char *text);

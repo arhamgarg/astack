@@ -40,7 +40,7 @@ char *path_join(const char *base, const char *rel) {
     return sb_take(&sb);
 }
 
-static char *parent_dir(const char *p) {
+char *parent_dir(const char *p) {
     size_t len = strlen(p);
     while (len > 1 && p[len - 1] == '/') len--;
     while (len > 1 && p[len - 1] != '/') len--;
@@ -249,16 +249,26 @@ void run_edit_checks(const JsonVal *root, StrVec *reasons) {
     const char *cwd = (cwd_s && *cwd_s) ? cwd_s : ".";
     char *path = resolve_path(cwd, raw);
 
+    char *top = NULL;
+    if (main_checkout_target(path, &top)) {
+        main_checkout_reasons(top, reasons);
+    }
+}
+
+bool main_checkout_target(const char *path, char **top_out) {
     bool is_main = false;
     char *top = find_repo_root(parent_dir(path), &is_main);
-    if (!top || !is_main) return;
-    if (!is_regular_file(path_join(top, "AGENTS.md"))) return;
-
+    if (!top || !is_main) return false;
+    if (!is_regular_file(path_join(top, "AGENTS.md"))) return false;
     int rc = 1;
     const char *ignore_args[] = {"check-ignore", "--quiet", "--", path, NULL};
     run_git_output(top, ignore_args, &rc);
-    if (rc == 0) return;
+    if (rc == 0) return false;
+    *top_out = top;
+    return true;
+}
 
+void main_checkout_reasons(const char *top, StrVec *reasons) {
     char *par = parent_dir(top);
     const char *name = path_base(top);
     StrBuf r1;
