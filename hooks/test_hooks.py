@@ -136,6 +136,7 @@ def cases(paths: dict[str, Path]) -> list[tuple[str, str, dict, bool]]:
         ("bash_checks", "redirect outside any repo", bash(f"echo x > {paths['loose']}/a.txt"), False),
         ("bash_checks", "stderr to dev null", bash("ls 2>/dev/null && ls >&2"), False),
         ("bash_checks", "redirect to a variable", bash('echo x > "$out"'), False),
+        ("bash_checks", "write after cd to a variable", bash("cd $S && python3 -c \"open('a.py', 'w')\""), False),
         ("bash_checks", "sed in place", bash("sed -i '' 's/a/b/' AGENTS.md"), True),
         ("bash_checks", "sed to stdout", bash("sed 's/a/b/' AGENTS.md"), False),
         ("bash_checks", "perl in place", bash("perl -pi -e 's/a/b/' AGENTS.md"), True),

@@ -133,6 +133,7 @@ static bool is_flag(const char *s) {
 
 static void note_target(const char *cwd, const char *raw, bool must_exist, StrVec *tops) {
     if (!raw || !*raw || strchr(raw, '$') || strchr(raw, '`')) return;
+    if (strchr(cwd, '$') || strchr(cwd, '`')) return;
     char *path = resolve_path(cwd, raw);
     if (must_exist && !is_regular_file(path)) return;
     char *top = NULL;
