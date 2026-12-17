@@ -37,6 +37,11 @@ def repositories(root: Path) -> dict[str, Path]:
     (main / "AGENTS.md").write_text("# AGENTS.md\n")
     (main / ".gitignore").write_text("scratch.txt\n")
     git(main, "worktree", "add", "--quiet", "-b", "feature", str(root / "linked"))
+    git(main, "branch", "merged")
+    git(main, "update-ref", "refs/remotes/origin/main", "HEAD")
+    (root / "linked" / "feature.txt").write_text("x\n")
+    git(root / "linked", "add", "--", "feature.txt")
+    git(root / "linked", "commit", "--quiet", "-m", "feature")
     (root / "loose").mkdir()
     return {"main": main, "notes": notes, "linked": root / "linked", "loose": root / "loose"}
 
@@ -137,6 +142,18 @@ def cases(paths: dict[str, Path]) -> list[tuple[str, str, dict, bool]]:
         ("bash_checks", "stderr to dev null", bash("ls 2>/dev/null && ls >&2"), False),
         ("bash_checks", "redirect to a variable", bash('echo x > "$out"'), False),
         ("bash_checks", "write after cd to a variable", bash("cd $S && python3 -c \"open('a.py', 'w')\""), False),
+        ("bash_checks", "reset hard", bash("git reset --hard origin/main"), True),
+        ("bash_checks", "reset hard through -C", bash(f"git -C {main} reset --hard", paths["loose"]), True),
+        ("bash_checks", "reset soft", bash("git reset --soft HEAD~1"), False),
+        ("bash_checks", "clean force", bash("git clean -fdx"), True),
+        ("bash_checks", "clean dry run", bash("git clean -n"), False),
+        ("bash_checks", "checkout dot", bash("git checkout -- ."), True),
+        ("bash_checks", "checkout a branch", bash("git checkout main"), False),
+        ("bash_checks", "restore dot", bash("git restore ."), True),
+        ("bash_checks", "restore staged dot", bash("git restore --staged ."), False),
+        ("bash_checks", "force delete unmerged branch", bash("git branch -D feature"), True),
+        ("bash_checks", "force delete merged branch", bash("git branch -D merged"), False),
+        ("bash_checks", "safe delete branch", bash("git branch -d feature"), False),
         ("bash_checks", "sed in place", bash("sed -i '' 's/a/b/' AGENTS.md"), True),
         ("bash_checks", "sed to stdout", bash("sed 's/a/b/' AGENTS.md"), False),
         ("bash_checks", "perl in place", bash("perl -pi -e 's/a/b/' AGENTS.md"), True),

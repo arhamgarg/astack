@@ -233,6 +233,43 @@ static void main_checkout_writes(const CmdVec *cmds, StrVec *reasons) {
     }
 }
 
+static bool has_unmerged_commits(const char *cwd, const char *branch) {
+    int rc = 1;
+    const char *head_args[] = {"rev-parse", "--abbrev-ref", "origin/HEAD", NULL};
+    char *base = run_git_output(cwd, head_args, &rc);
+    if (rc != 0 || !*base) base = xstrdup("origin/main");
+    const char *cherry_args[] = {"cherry", base, branch, NULL};
+    char *out = run_git_output(cwd, cherry_args, &rc);
+    return rc != 0 || out[0] == '+' || strstr(out, "\n+") != NULL;
+}
+
+static void check_discarding_git(const char *sub, const char *const *args, size_t argc, const char *cwd, StrVec *reasons) {
+    ParsedOpts opts;
+    parse_options(args, argc, "", NULL, 0, &opts);
+    bool dot = sv_has(&opts.positionals, ".") || sv_has(&opts.positionals, "./");
+    if (strcmp(sub, "reset") == 0 && sv_has(&opts.flags, "--hard")) {
+        sv_push_dup(reasons, "`git reset --hard` discards uncommitted work. Commit or stash it first, or ask the user to run it.");
+    }
+    if (strcmp(sub, "clean") == 0 && (sv_has(&opts.flags, "-f") || sv_has(&opts.flags, "--force"))) {
+        sv_push_dup(reasons, "`git clean -f` deletes untracked files for good. List them with `git clean -n` and ask the user to run it.");
+    }
+    if (dot && (strcmp(sub, "checkout") == 0 ||
+                (strcmp(sub, "restore") == 0 && (!sv_has(&opts.flags, "--staged") || sv_has(&opts.flags, "--worktree"))))) {
+        sv_push_dup(reasons, "Checking out or restoring `.` discards every uncommitted change. Name the files to restore, or ask the user to run it.");
+    }
+    bool force_delete = sv_has(&opts.flags, "-D") ||
+        ((sv_has(&opts.flags, "-d") || sv_has(&opts.flags, "--delete")) &&
+         (sv_has(&opts.flags, "-f") || sv_has(&opts.flags, "--force")));
+    if (strcmp(sub, "branch") == 0 && force_delete) {
+        for (size_t i = 0; i < opts.positionals.len; i++) {
+            if (has_unmerged_commits(cwd, opts.positionals.items[i])) {
+                sv_push_dup(reasons, "`git branch -D` would delete commits that `git cherry` does not find on the remote's base branch. Push or merge them first, or ask the user to delete the branch.");
+                break;
+            }
+        }
+    }
+}
+
 static void check_git_command(const Command *cmd, StrVec *reasons) {
     const char *sub = NULL;
     const char *const *args = NULL;
@@ -241,7 +278,7 @@ static void check_git_command(const Command *cmd, StrVec *reasons) {
     if (!parse_git_command(cmd, &sub, &args, &argc, &cwd)) {
         return;
     }
-    (void)cwd;
+    check_discarding_git(sub, args, argc, cwd, reasons);
     if (strcmp(sub, "worktree") == 0 && argc >= 1 && strcmp(args[0], "add") == 0) {
         sv_push_dup(
             reasons,
