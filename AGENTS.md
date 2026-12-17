@@ -22,4 +22,4 @@ When instructions conflict, the user's explicit request wins, then the nearest p
 
 ## Skills
 
-Load [`unslop`](skills/unslop/SKILL.md) before your first prose for a person and after each context compaction. Load [`engineering`](skills/engineering/SKILL.md) before changing, debugging, or testing code, tests, docs, or config in a repository. Load [`instructions`](skills/instructions/SKILL.md) before editing any `AGENTS.md` or `SKILL.md`. Load [`design`](skills/design/SKILL.md) before building, restyling, or judging any web UI, chart, or HTML page.
+Load [`unslop`](skills/unslop/SKILL.md) before your first prose for a person and after each context compaction. Load [`engineering`](skills/engineering/SKILL.md) before you debug, test, or make the first edit to any file in a repository, even a one-line fix or a change that follows an answer. Load [`instructions`](skills/instructions/SKILL.md) before editing any `AGENTS.md` or `SKILL.md`. Load [`design`](skills/design/SKILL.md) before building, restyling, or judging any web UI, chart, or HTML page.

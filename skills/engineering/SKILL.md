@@ -1,6 +1,6 @@
 ---
 name: engineering
-description: Use before changing, debugging, or testing code, tests, or a repository's docs and config, including as a subagent that edits files.
+description: Use before the first edit to any file in a repository, even a one-line fix or a change made while answering a question, and before debugging or testing code there, including as a subagent that edits files.
 ---
 
 # Engineering
