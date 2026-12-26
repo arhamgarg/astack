@@ -55,9 +55,11 @@ The project `AGENTS.md` names the setup command, the fast gate, the full gate, t
 | Change | Verification |
 |---|---|
 | Documentation only | `git diff --check`, and every command, link, and claim checked. Add the fast gate if instructions, examples, config, CI, or executable docs changed. |
-| Standard code | The narrowest relevant property check, proof, or behaviour test while editing, then the fast gate and the full gate. |
-| High or Critical risk, as the [review skill](../review/SKILL.md) defines it | An end-to-end test of the risk, the fast gate, and the full gate. For Critical logic, also apply `verify` and retain one independent review. |
+| Standard code | The narrowest relevant property check, proof, or behaviour test while editing, then the fast gate. Add the full gate only when it is required. |
+| High or Critical risk, as the [review skill](../review/SKILL.md) defines it | An end-to-end test of the risk and the fast gate. Add the full gate only when it is required. For Critical logic, also apply `verify` and retain one independent review. |
 | Changes the project sends to QA | All of the above plus the QA gate. Open and inspect the generated artifacts. |
 | External-service behaviour | Every local check. |
+
+The full gate is required when the project's `AGENTS.md`, a merge check, or the user demands it for that change, or when the fast gate and affected tests can't cover what changed. Run it once, on the finished change, and name the reason. While editing, run only the tests for the code you touched.
 
 An interrupted, skipped, stale, or partial run is not a pass. Fix the failures your change caused and run again. Show evidence before you blame infrastructure. A remote result doesn't replace inspecting artifacts, and a local pass doesn't excuse a failing required remote check, except under the approval-evidence bootstrap in the [`ship`](../ship/SKILL.md) skill's step 9. Repeat or widen tests only when new changes, failures, or open questions call for it. Send long output to a file and read it with `rg` or `tail`, never whole.
