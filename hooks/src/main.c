@@ -255,7 +255,14 @@ void run_edit_checks(const JsonVal *root, StrVec *reasons) {
     }
 }
 
+static bool is_temporary(const char *path) {
+    return strncmp(path, "/tmp/", 5) == 0 ||
+           strncmp(path, "/private/tmp/", 13) == 0 ||
+           strncmp(path, "/private/var/folders/", 21) == 0;
+}
+
 bool main_checkout_target(const char *path, char **top_out) {
+    if (is_temporary(path)) return false;
     bool is_main = false;
     char *top = find_repo_root(parent_dir(path), &is_main);
     if (!top || !is_main) return false;

@@ -150,17 +150,21 @@ static bool shlex_tokenize(const char *s, StrVec *tokens) {
         }
         StrBuf tok;
         sb_init(&tok);
+        bool quoted = false;
         while (s[i] && !is_ws(s[i]) && !is_punct(s[i])) {
             char c = s[i++];
             if (c == '\\') {
+                quoted = true;
                 if (s[i]) sb_push_char(&tok, s[i++]);
             } else if (c == '\'') {
+                quoted = true;
                 while (s[i] && s[i] != '\'') {
                     sb_push_char(&tok, s[i++]);
                 }
                 if (s[i] != '\'') return false;
                 i++;
             } else if (c == '"') {
+                quoted = true;
                 while (s[i] && s[i] != '"') {
                     if (s[i] == '\\' && (s[i + 1] == '"' || s[i + 1] == '\\')) {
                         i++;
@@ -175,7 +179,9 @@ static bool shlex_tokenize(const char *s, StrVec *tokens) {
                 sb_push_char(&tok, c);
             }
         }
-        sv_push(tokens, sb_take(&tok));
+        char *word = sb_take(&tok);
+        bool descriptor = !quoted && (s[i] == '<' || s[i] == '>') && all_in(word, "0123456789");
+        if (!descriptor) sv_push(tokens, word);
     }
     return true;
 }

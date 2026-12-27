@@ -27,7 +27,7 @@ def git(directory: Path, *args: str) -> None:
     )
 
 
-def repositories(root: Path) -> dict[str, Path]:
+def repositories(root: Path, scratch: Path, tmp_scratch: Path) -> dict[str, Path]:
     main = root / "project"
     notes = root / "notes"
     for repo in (main, notes):
@@ -43,7 +43,15 @@ def repositories(root: Path) -> dict[str, Path]:
     git(root / "linked", "add", "--", "feature.txt")
     git(root / "linked", "commit", "--quiet", "-m", "feature")
     (root / "loose").mkdir()
-    return {"main": main, "notes": notes, "linked": root / "linked", "loose": root / "loose"}
+    for directory in (scratch, tmp_scratch):
+        git(root, "clone", "--quiet", str(main), str(directory / "clone"))
+        (directory / "clone" / "AGENTS.md").write_text("# AGENTS.md\n")
+    tmp_link = tmp_scratch / "link"
+    tmp_link.symlink_to(main)
+    return {
+        "main": main, "notes": notes, "linked": root / "linked", "loose": root / "loose",
+        "clone": scratch / "clone", "tmp_clone": tmp_scratch / "clone", "tmp_link": tmp_link,
+    }
 
 
 def cases(paths: dict[str, Path]) -> list[tuple[str, str, dict, bool]]:
@@ -162,6 +170,19 @@ def cases(paths: dict[str, Path]) -> list[tuple[str, str, dict, bool]]:
         ("bash_checks", "cp into main checkout", bash(f"cp {paths['loose']}/a hooks/x.py"), True),
         ("bash_checks", "cp out of main checkout", bash(f"cp AGENTS.md {paths['loose']}/a.md"), False),
         ("bash_checks", "rm in main checkout", bash("rm AGENTS.md"), True),
+        ("bash_checks", "redirect into a temporary clone", bash("echo x > a.py", paths["clone"]), False),
+        ("bash_checks", "redirect into a /tmp clone", bash("echo x > a.py", paths["tmp_clone"]), False),
+        ("bash_checks", "redirect into main checkout beside a temporary path", bash(f"cat {paths['clone']}/AGENTS.md > a.py"), True),
+        ("bash_checks", "reset hard in a temporary clone", bash("git reset --hard", paths["clone"]), True),
+        ("edit_checks", "temporary clone", edit(paths["clone"] / "a.py"), False),
+        ("edit_checks", "/tmp clone", edit(paths["tmp_clone"] / "a.py"), False),
+        ("edit_checks", "symlink in /tmp to main checkout", edit(paths["tmp_link"] / "a.py"), True),
+        ("bash_checks", "rm outside with stderr discarded", bash(f"rm {paths['loose']}/a 2>/dev/null"), False),
+        ("bash_checks", "rm in main checkout with stderr discarded", bash("rm AGENTS.md 2>/dev/null"), True),
+        ("bash_checks", "rm single-quoted digit before redirect", bash("rm '2'>/dev/null"), True),
+        ("bash_checks", "rm double-quoted digit before redirect", bash('rm "2">/dev/null'), True),
+        ("bash_checks", "rm backslash-escaped digit before redirect", bash(r"rm \2>/dev/null"), True),
+        ("bash_checks", "stderr redirect into main checkout", bash("ls 2>a.py"), True),
         ("bash_checks", "python heredoc writes", bash("python3 - <<'EOF'\nfrom pathlib import Path\nPath('AGENTS.md').write_text('x')\nEOF"), True),
         ("bash_checks", "python heredoc reads", bash("python3 - <<'EOF'\nprint(open('AGENTS.md').read())\nEOF"), False),
         ("bash_checks", "python -c opens for write", bash("python3 -c \"open('a.py', 'w').write('x')\""), True),
@@ -219,8 +240,14 @@ def denied(hook: str, payload: dict) -> bool:
 
 def problems() -> list[str]:
     ensure_binary()
-    with tempfile.TemporaryDirectory() as directory:
-        paths = repositories(Path(directory).resolve())
+    with (
+        tempfile.TemporaryDirectory(dir="/var/tmp") as directory,
+        tempfile.TemporaryDirectory() as scratch,
+        tempfile.TemporaryDirectory(dir="/tmp") as tmp_scratch,
+    ):
+        paths = repositories(
+            Path(directory).resolve(), Path(scratch).resolve(), Path(tmp_scratch).resolve(),
+        )
         return [
             f"hooks/{hook}: {name} should {'deny' if expected else 'allow'}"
             for hook, name, payload, expected in cases(paths)
