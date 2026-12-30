@@ -43,24 +43,58 @@ static bool has_zsh_modifier(const char *s) {
     return false;
 }
 
-static bool foreground_wait_loop(const CmdVec *cmds, const JsonVal *root) {
+static double parse_sleep_seconds(const StrVec *w, size_t off) {
+    if (off + 1 >= w->len) return -1.0;
+    double total = 0.0;
+    bool parsed = false;
+    for (size_t i = off + 1; i < w->len; i++) {
+        const char *arg = w->items[i];
+        if (strcmp(arg, "--") == 0) continue;
+        char *end = NULL;
+        double val = strtod(arg, &end);
+        if (end == arg || val < 0.0) return -1.0;
+        double mult = 1.0;
+        if (*end == 's' && end[1] == '\0') mult = 1.0;
+        else if (*end == 'm' && end[1] == '\0') mult = 60.0;
+        else if (*end == 'h' && end[1] == '\0') mult = 3600.0;
+        else if (*end == 'd' && end[1] == '\0') mult = 86400.0;
+        else if (*end != '\0') return -1.0;
+        total += val * mult;
+        parsed = true;
+    }
+    return parsed ? total : -1.0;
+}
+
+static void check_foreground_sleep(const CmdVec *cmds, const JsonVal *root, StrVec *reasons) {
     const JsonVal *args = tool_args(root);
     bool bg = is_antigravity(root)
         ? json_bool(json_get(args, "IsDaemon"))
         : json_bool(json_get(args, "run_in_background"));
-    if (bg) return false;
+    if (bg) return;
     bool loops = false;
     bool sleeps = false;
+    bool long_sleep = false;
     for (size_t i = 0; i < cmds->len; i++) {
         const StrVec *w = &cmds->items[i].words;
         if (w->len == 0) continue;
         if (is_loop_kw(w->items[0])) loops = true;
-        if (strcmp(w->items[0], "sleep") == 0) sleeps = true;
-        if (w->len >= 2 && is_body_kw(w->items[0]) && strcmp(w->items[1], "sleep") == 0) {
+        size_t off = head_offset(w);
+        if (off < w->len && strcmp(path_base(w->items[off]), "sleep") == 0) {
             sleeps = true;
+            if (parse_sleep_seconds(w, off) >= 5.0) long_sleep = true;
         }
     }
-    return loops && sleeps;
+    if (loops && sleeps) {
+        sv_push_dup(
+            reasons,
+            "A foreground wait loop holds the shell until the 600 s Bash timeout. Run it with `run_in_background: true` or the Monitor tool. A background task notifies you when it exits, so read its output then instead of polling it."
+        );
+    } else if (long_sleep) {
+        sv_push_dup(
+            reasons,
+            "A foreground sleep of 5 s or longer stalls the shell. Wait for a background task notification, or run the command with `run_in_background: true`."
+        );
+    }
 }
 
 static bool bare_du(const CmdVec *cmds) {
@@ -328,12 +362,7 @@ void run_bash_checks(const JsonVal *root, const CmdVec *cmds, StrVec *reasons) {
     if (has_zsh_modifier(unquoted)) {
         sv_push_dup(reasons, "zsh reads $var:x as a history modifier. Write ${var}:path instead.");
     }
-    if (foreground_wait_loop(cmds, root)) {
-        sv_push_dup(
-            reasons,
-            "A foreground wait loop holds the shell until the 600 s Bash timeout. Run it with `run_in_background: true` or the Monitor tool. A background task notifies you when it exits, so read its output then instead of polling it."
-        );
-    }
+    check_foreground_sleep(cmds, root, reasons);
     if (bare_du(cmds)) {
         sv_push_dup(
             reasons,
