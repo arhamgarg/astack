@@ -58,7 +58,7 @@ An issue requiring an irreversible change needs two PRs, each through the full l
 
 Keep a mechanical move free of behaviour changes.
 
-Commit each independently explainable change. Keep review fixes as separate commits until merge. Use Conventional Commits (`<type>[scope][!]: <description>`) for commit subjects and PR titles. Fix a deliberately failing test commit in the same session. Report skipped hooks.
+Commit each independently explainable change. Keep review fixes as separate commits until merge. Use Conventional Commits for PR titles too. Fix a deliberately failing test commit in the same session. Report skipped hooks.
 
 ## 5. Verify
 
