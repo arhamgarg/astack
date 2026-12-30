@@ -28,7 +28,7 @@ Bash commands run in zsh, and a hook refuses a command that breaks these rules.
 - Find files with `fd`, size directories with `dua aggregate <path>`, and time commands with `hyperfine`. When you need a flag they lack, call `/usr/bin/find` or `/usr/bin/du` by that full path.
 - Put braces around a variable before a colon: `git show ${commit}:path`.
 - Stage by path: `git add -- <paths>`. List the paths with `git status --short` first.
-- Follow the git rules in scratch and throwaway repositories too. Create worktrees with `git cow-worktree add`.
+- Use Conventional Commits (`<type>[(scope)][!]: <description>`) for commit subjects, and create worktrees with `git cow-worktree add`. Follow the git rules in scratch and throwaway repositories too.
 - Start a script that writes scratch files with `cd <scratch directory> &&`. The hook refuses any inline script that writes files while the shell is in a main checkout, even when it writes elsewhere.
 
 ## Skills
