@@ -267,6 +267,7 @@ bool main_checkout_target(const char *path, char **top_out) {
     char *top = find_repo_root(parent_dir(path), &is_main);
     if (!top || !is_main) return false;
     if (!is_regular_file(path_join(top, "AGENTS.md"))) return false;
+    if (is_regular_file(path_join(top, ".direct-main"))) return false;
     int rc = 1;
     const char *ignore_args[] = {"check-ignore", "--quiet", "--", path, NULL};
     run_git_output(top, ignore_args, &rc);

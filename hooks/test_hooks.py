@@ -29,13 +29,16 @@ def git(directory: Path, *args: str) -> None:
 
 def repositories(root: Path, scratch: Path, tmp_scratch: Path) -> dict[str, Path]:
     main = root / "project"
+    direct = root / "direct"
     notes = root / "notes"
-    for repo in (main, notes):
+    for repo in (main, direct, notes):
         repo.mkdir()
         git(repo, "init", "--quiet", "-b", "main")
         git(repo, "commit", "--quiet", "--allow-empty", "-m", "init")
     (main / "AGENTS.md").write_text("# AGENTS.md\n")
     (main / ".gitignore").write_text("scratch.txt\n")
+    (direct / "AGENTS.md").write_text("# AGENTS.md\n")
+    (direct / ".direct-main").write_text("")
     git(main, "worktree", "add", "--quiet", "-b", "feature", str(root / "linked"))
     git(main, "branch", "merged")
     git(main, "update-ref", "refs/remotes/origin/main", "HEAD")
@@ -49,7 +52,7 @@ def repositories(root: Path, scratch: Path, tmp_scratch: Path) -> dict[str, Path
     tmp_link = tmp_scratch / "link"
     tmp_link.symlink_to(main)
     return {
-        "main": main, "notes": notes, "linked": root / "linked", "loose": root / "loose",
+        "main": main, "direct": direct, "notes": notes, "linked": root / "linked", "loose": root / "loose",
         "clone": scratch / "clone", "tmp_clone": tmp_scratch / "clone", "tmp_link": tmp_link,
     }
 
@@ -155,6 +158,7 @@ def cases(paths: dict[str, Path]) -> list[tuple[str, str, dict, bool]]:
         ("bash_checks", "cd then redirect into main checkout", bash(f"cd {main} && echo x > a.py", paths["loose"]), True),
         ("bash_checks", "redirect to ignored file", bash("echo x > scratch.txt"), False),
         ("bash_checks", "redirect in linked worktree", bash("echo x > a.py", linked), False),
+        ("bash_checks", "redirect in direct-main repo", bash("echo x > a.py", paths["direct"]), False),
         ("bash_checks", "redirect outside any repo", bash(f"echo x > {paths['loose']}/a.txt"), False),
         ("bash_checks", "stderr to dev null", bash("ls 2>/dev/null && ls >&2"), False),
         ("bash_checks", "redirect to a variable", bash('echo x > "$out"'), False),
@@ -199,6 +203,7 @@ def cases(paths: dict[str, Path]) -> list[tuple[str, str, dict, bool]]:
         ("bash_checks", "python writes in linked worktree", bash("python3 -c \"open('a.py', 'w')\"", linked), False),
         ("edit_checks", "main checkout", edit(main / "hooks" / "x.py"), True),
         ("edit_checks", "linked worktree", edit(linked / "hooks" / "x.py"), False),
+        ("edit_checks", "direct-main repo", edit(paths["direct"] / "hooks" / "x.py"), False),
         ("edit_checks", "ignored file", edit(main / "scratch.txt"), False),
         ("edit_checks", "repo without AGENTS.md", edit(paths["notes"] / "note.md"), False),
         ("edit_checks", "outside any repo", edit(paths["loose"] / "plan.md"), False),
