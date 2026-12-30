@@ -33,7 +33,7 @@ The hooks live in [`hooks/src/`](hooks/src) and compile to a single native binar
 
 | Mode | Runs on | What it does |
 |---|---|---|
-| `guard bash` | Bash commands | Refuses shell hazards (`$var:x`, wait loops, bare `du`, `find`, and `time` loops), unsafe git (whole-tree staging, `--no-verify`, raw `worktree add`, and discarding commands), and shell writes into a main checkout. Also runs `publish` checks on `git commit` and `gh`. |
+| `guard bash` | Bash commands | Refuses shell hazards (`$var:x`, wait loops, long sleeps, bare `du`, `find`, and `time` loops), unsafe git (whole-tree staging, `--no-verify`, raw `worktree add`, and discarding commands), and shell writes into a main checkout. Also runs `publish` checks on `git commit` and `gh`. |
 | `guard publish` | T3 PR and issue tools | Refuses dashes and local paths. In repos with `AGENTS.md`, requires Conventional Commits and ordered `ship` PR sections. |
 | `guard edit` | File edits | Refuses edits to tracked files in the main checkout of repos with `AGENTS.md`. |
 
